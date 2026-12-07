@@ -47,8 +47,39 @@ bool FrameStats::AppendCSV(const std::string& path, const std::string& runName) 
 	return true;
 }
 
+bool FrameStats::WriteHitchesCSV(const std::string& path, const std::string& runName) const {
+	
+	if (hitches.empty()) { return false; }
+	
+	const bool isNew = !std::filesystem::exists(path);
+	std::ofstream out(path, std::ios::app);
+	
+	if (!out) { return false; }
+
+	if (isNew) {
+		out << "run,frame_index,elapsed_seconds,ms\n";
+	}
+	
+	for (const auto& hitch : hitches) {
+		out << runName << ',' << hitch.frame << ',' << hitch.atSeconds << ',' << hitch.ms << '\n';
+	}
+	return true;
+}
+
+bool FrameStats::Record(double frameMs, uint64_t frameIndex, double elapsedSeconds) {
+	frames.push_back(frameMs);
+	if (frameMs <= HitchMs) { return false; }
+	hitches.push_back({ frameIndex, elapsedSeconds, frameMs });
+	return true;
+}
+
 void FrameStats::BeginMeasure() {
 	Reset();
 	BlueJay::Stats::shaderCompiles.store(0, std::memory_order_relaxed);
 	BlueJay::Stats::bufferReallocs.store(0, std::memory_order_relaxed);
+}
+
+void FrameStats::Reset() {
+	frames.clear();
+	hitches.clear();
 }

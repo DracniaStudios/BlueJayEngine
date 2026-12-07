@@ -14,6 +14,7 @@ struct AppConfig {
 	
 	std::string bindingsFile = "bindings.cfg";
 	std::string statsFile = "frametimes.csv";
+	std::string hitchFile = "hitches.csv";
 	std::string runName = "manual";
 
 	// > 0: quit after warmup + this many seconds. The CSV row is written either way.

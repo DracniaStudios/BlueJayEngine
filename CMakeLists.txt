@@ -24,6 +24,7 @@ option(BLUEJAY_INSTALL "Generate install rules and find_package(BlueJay) files" 
 option(BLUEJAY_HEADLESS
   "Build without window/audio/input backends (tests, CI, servers). Every system must update with rendering off."
   OFF)
+option(BLUEJAY_GPU_DEBUG "Enable GPU debug layers (validation, debug markers, etc.)" ON)
 
 include(GNUInstallDirs)
 
@@ -120,6 +121,11 @@ if(MSVC)
   target_compile_options(bluejay_engine PRIVATE /W4 /permissive-)
 else()
   target_compile_options(bluejay_engine PRIVATE -Wall -Wextra)
+endif()
+
+if (BLUEJAY_GPU_DEBUG)
+    # Check If the build is Release or not, and set the macro accordingly
+    target_compile_definitions(bluejay_engine PUBLIC BLUEJAY_GPU_DEBUG= $<IF:$<CONFIG:Release>, 0, 1>)
 endif()
 
 if(BLUEJAY_HEADLESS)

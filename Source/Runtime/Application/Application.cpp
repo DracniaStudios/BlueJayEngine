@@ -18,6 +18,12 @@ int Run(const AppConfig& config, Game& game) {
 	Window window;
 	window.title = config.title;
 	if (!window.Init() || !window.InitRenderer() || !window.InitTexture()) { return 1; }
+
+	if (config.benchmarkSeconds > 0.0f) {
+		window.UseBenchmarkPresentMode();
+		SDL_Log("Benchmark Present Mode: %s", window.PresentModeName());
+	}
+
 	window.SetMouseCaptured(config.captureMouse);
 
 	// Input Capture
@@ -35,6 +41,7 @@ int Run(const AppConfig& config, Game& game) {
 	// Frame Profiler
 	FrameStats stats;
 	float elapsed = 0.0f;
+	uint64_t frameIndex = 0;
 	bool measuring = false;  // false during warmup
 
 	while (running) {
@@ -69,11 +76,18 @@ int Run(const AppConfig& config, Game& game) {
 		TracyPlot("Frame ms", frameMs);
 		TracyPlot("Shader compiles", double(BlueJay::Stats::shaderCompiles.load(std::memory_order_relaxed)));
 		TracyPlot("Buffer reallocs", double(BlueJay::Stats::bufferReallocs.load(std::memory_order_relaxed)));
-
-		if (measuring && stats.Record(frameMs)) {
+		
+		if (measuring && stats.Record(frameMs, frameIndex, elapsed)) {
 			SDL_Log("Hitch: %.2f ms at %.2f s (Budget: %.2f)", frameMs, elapsed, FrameStats::BudgetMs);
-			TracyMessageL("Hitch");
+
+			char msg[64];
+			const int n = std::snprintf(msg, sizeof msg, "Hitch: %.2f ms (Frame: %llu)", frameMs, (unsigned long long)frameIndex);
+
+			TracyMessageC(msg, n, 0xFF4040);
 		}
+		
+		++frameIndex;
+		FrameMark;
 
 		{
 			ZoneScopedN("Update");
@@ -100,10 +114,11 @@ int Run(const AppConfig& config, Game& game) {
 			running = false;
 		}
 
-		FrameMark;
+
 	}
 
 	stats.AppendCSV(config.statsFile, config.runName);
+	stats.WriteHitchesCSV(config.hitchFile, config.runName);
 
 	inputSystem.Shutdown();  // the singleton outlives SDL, so release the gamepad first
 	return 0;          // ~Window shuts SDL down

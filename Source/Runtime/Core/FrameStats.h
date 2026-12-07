@@ -15,9 +15,18 @@ namespace BlueJay::Stats {
 
 	// Bump whenever a frame/GPU buffer grows.
 	inline std::atomic<uint32_t> bufferReallocs{ 0 };
+
 }
 
+struct Hitch {
+	uint64_t frame;
+	double atSeconds;
+	double ms;
+};
+
+
 class FrameStats {
+
 public:
 	static constexpr double BudgetMs = 1000.0 / 60.0;  // 16.67 (60 FPS)
 	static constexpr double HitchMs = 2.0 * BudgetMs;  // 33.3 (30 FPS)
@@ -28,10 +37,14 @@ public:
 	// Returns true if the frame was a hitch.
 	bool Record(double frameMs) { frames.push_back(frameMs); return frameMs > HitchMs; }
 
-	void Reset() { frames.clear(); }
+	bool Record(double frameMs, uint64_t frameIndex, double elapsedSeconds);
+
+	void Reset();
 
 	// Appends a row to path, writing the header first for new files.
 	bool AppendCSV(const std::string& path, const std::string& runName) const;
+
+	bool WriteHitchesCSV(const std::string& path, const std::string& runName) const;
 
 	// Starts the measured run: drops the frames recorded so far and zeroes the
 	// BlueJay::Stats counters, so the CSV row covers gameplay only (not load or warmup).
@@ -39,6 +52,7 @@ public:
 
 private:
 	std::vector<double> frames;
+	std::vector<Hitch> hitches;
 };
 
 #endif // FRAME_STATS_H

@@ -23,41 +23,44 @@ namespace {
 
 } // namespace
 
-SDL_GPUGraphicsPipeline* CreateGraphicsPipeline(
-	SDL_GPUDevice* device,
-	const SDL_GPUGraphicsPipelineCreateInfo& info,
-	const char* name) {
+namespace BlueJay::GPU {
 
-	BlueJay::Stats::shaderCompiles.fetch_add(1, std::memory_order_relaxed);
+	SDL_GPUGraphicsPipeline* CreateGraphicsPipeline(
+		SDL_GPUDevice* device,
+		const SDL_GPUGraphicsPipelineCreateInfo& info,
+		const char* name) {
 
-	const NamedProps props(info.props, SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_NAME_STRING, name);
-	SDL_GPUGraphicsPipelineCreateInfo named = info;
-	named.props = props.id;
-	return SDL_CreateGPUGraphicsPipeline(device, &named);
-}
+		BlueJay::Stats::shaderCompiles.fetch_add(1, std::memory_order_relaxed);
 
-SDL_GPUBuffer* CreateBuffer(
-	SDL_GPUDevice* device,
-	const SDL_GPUBufferCreateInfo& info,
-	const char* name) {
+		const NamedProps props(info.props, SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_NAME_STRING, name);
+		SDL_GPUGraphicsPipelineCreateInfo named = info;
+		named.props = props.id;
+		return SDL_CreateGPUGraphicsPipeline(device, &named);
+	}
 
-	BlueJay::Stats::bufferReallocs.fetch_add(1, std::memory_order_relaxed);
+	SDL_GPUBuffer* CreateBuffer(
+		SDL_GPUDevice* device,
+		const SDL_GPUBufferCreateInfo& info,
+		const char* name) {
 
-	const NamedProps props(info.props, SDL_PROP_GPU_BUFFER_CREATE_NAME_STRING, name);
-	SDL_GPUBufferCreateInfo named = info;
-	named.props = props.id;
-	return SDL_CreateGPUBuffer(device, &named);
-}
+		BlueJay::Stats::bufferReallocs.fetch_add(1, std::memory_order_relaxed);
 
-SDL_GPUTexture* CreateTexture(
-	SDL_GPUDevice* device,
-	const SDL_GPUTextureCreateInfo& info,
-	const char* name) {
+		const NamedProps props(info.props, SDL_PROP_GPU_BUFFER_CREATE_NAME_STRING, name);
+		SDL_GPUBufferCreateInfo named = info;
+		named.props = props.id;
+		return SDL_CreateGPUBuffer(device, &named);
+	}
 
-	const NamedProps props(info.props, SDL_PROP_GPU_TEXTURE_CREATE_NAME_STRING, name);
-	SDL_GPUTextureCreateInfo named = info;
-	named.props = props.id;
-	return SDL_CreateGPUTexture(device, &named);
+	SDL_GPUTexture* CreateTexture(
+		SDL_GPUDevice* device,
+		const SDL_GPUTextureCreateInfo& info,
+		const char* name) {
+
+		const NamedProps props(info.props, SDL_PROP_GPU_TEXTURE_CREATE_NAME_STRING, name);
+		SDL_GPUTextureCreateInfo named = info;
+		named.props = props.id;
+		return SDL_CreateGPUTexture(device, &named);
+	}
 }
 
 GPUDebugGroup::GPUDebugGroup(SDL_GPUCommandBuffer* commandBuffer, const char* name)

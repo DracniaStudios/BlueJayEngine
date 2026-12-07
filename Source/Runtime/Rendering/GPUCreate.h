@@ -16,24 +16,25 @@ struct SDL_GPUGraphicsPipelineCreateInfo;
 struct SDL_GPUTextureCreateInfo;
 struct SDL_GPUBufferCreateInfo;
 
-// Bumps BlueJay::Stats::shaderCompiles.
-SDL_GPUGraphicsPipeline* CreateGraphicsPipeline(
-	SDL_GPUDevice* device,
-	const SDL_GPUGraphicsPipelineCreateInfo& info,
-	const char* name);
+namespace BlueJay::GPU {
+	// Bumps BlueJay::Stats::shaderCompiles.
+	SDL_GPUGraphicsPipeline* CreateGraphicsPipeline(
+		SDL_GPUDevice* device,
+		const SDL_GPUGraphicsPipelineCreateInfo& info,
+		const char* name);
+	// Bumps BlueJay::Stats::bufferReallocs. Run() zeroes the counters when warmup ends, so a
+	// buffer created after that is one that had to be allocated or grown during gameplay.
+	SDL_GPUBuffer* CreateBuffer(
+		SDL_GPUDevice* device,
+		const SDL_GPUBufferCreateInfo& info,
+		const char* name);
+	// Not counted: render targets are legitimately recreated when the window resizes.
+	SDL_GPUTexture* CreateTexture(
+		SDL_GPUDevice* device,
+		const SDL_GPUTextureCreateInfo& info,
+		const char* name);
+} // namespace BlueJay::GPU
 
-// Bumps BlueJay::Stats::bufferReallocs. Run() zeroes the counters when warmup ends, so a
-// buffer created after that is one that had to be allocated or grown during gameplay.
-SDL_GPUBuffer* CreateBuffer(
-	SDL_GPUDevice* device,
-	const SDL_GPUBufferCreateInfo& info,
-	const char* name);
-
-// Not counted: render targets are legitimately recreated when the window resizes.
-SDL_GPUTexture* CreateTexture(
-	SDL_GPUDevice* device,
-	const SDL_GPUTextureCreateInfo& info,
-	const char* name);
 
 // Names everything recorded on a command buffer while in scope, so a capture lists the
 // frame by pass:
