@@ -27,7 +27,7 @@ int main(int argc, char* argv[]) {
 	namespace Inp = InputSystem;
 
 	AppConfig config;
-	config.title = std::string("BlueJay SimpleRenderer (engine ") + bluejay::VersionString() + ")";
+	config.title = std::string("BlueJay SimpleRenderer (engine ") + BlueJay::VersionString() + ")";
 	config.rebindable = {
 		Inp::ACTION_MOVE_FORWARD,
 		Inp::ACTION_MOVE_BACKWARD,

@@ -29,7 +29,7 @@
 		int width, height;
 		std::vector<uint32_t> color; // The Frame Buffer (list of color for each pixel on screen)
 		std::vector<float> depth;
-		bluejay::memory::Arena pixelAllocator;
+		BlueJay::Memory::Arena pixelAllocator;
 	};
 
 #endif RENDERER_H

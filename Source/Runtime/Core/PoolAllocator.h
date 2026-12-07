@@ -16,7 +16,7 @@
 /// @tparam Object 
 /// @tparam ObjectCount
 
-namespace bluejay::memory {
+namespace BlueJay::Memory {
 	template <typename Object, size_t ObjectCount>
 	class PoolAllocator
 	{
@@ -105,4 +105,4 @@ namespace bluejay::memory {
 
 	};
 
-}  // namespace bluejay::memory
+}  // namespace BlueJay::Memory

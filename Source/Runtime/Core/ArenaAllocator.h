@@ -6,7 +6,7 @@
 #include <new>
 #include <stdexcept>
 
-namespace bluejay::memory {
+namespace BlueJay::Memory {
 
 class Arena
 {
@@ -47,4 +47,4 @@ private:
 	size_t offset;
 };
 
-}  // namespace bluejay::memory
+}  // namespace BlueJay::Memory

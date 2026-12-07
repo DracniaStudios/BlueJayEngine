@@ -1,6 +1,6 @@
 # Arena
 
-class in `bluejay::memory` / Implemented in: [`Core/ArenaAllocator.h`](../../../Source/Runtime/Core/ArenaAllocator.h)
+class in `BlueJay::Memory` / Implemented in: [`Core/ArenaAllocator.h`](../../../Source/Runtime/Core/ArenaAllocator.h)
 
 ## Description
 
@@ -19,7 +19,7 @@ The arena works with raw bytes. It does not call constructors or destructors, so
 
 struct Particle { float x, y, z, life; };
 
-bluejay::memory::Arena frameArena(64 * 1024);   // 64 KiB
+BlueJay::Memory::Arena frameArena(64 * 1024);   // 64 KiB
 
 void Frame(size_t count) {
     frameArena.reset();   // everything from last frame is gone
@@ -100,7 +100,7 @@ Padding is added before the allocation where it is needed to meet `alignment`, a
 Throws `std::bad_alloc` when the rest of the block cannot hold `bytes` bytes at the requested alignment. Nothing is allocated in that case.
 
 ```cpp
-bluejay::memory::Arena arena(256);
+BlueJay::Memory::Arena arena(256);
 void* a = arena.allocate(16, 16);   // 16-byte aligned
 void* b = arena.allocate(32);       // max_align_t aligned, starts after a
 ```
