@@ -34,7 +34,7 @@ bool FrameStats::AppendCSV(const std::string& path, const std::string& runName) 
 	const bool isNew = !std::filesystem::exists(path);
 	std::ofstream out(path, std::ios::app);
 	if (!out) { return false; }
-	
+
 	// CSV column order
 	if (isNew) {
 		out << "run,frames,avg_ms,low1_ms,low01_ms,avg_fps,low1_fps,low01_fps,"
@@ -45,4 +45,10 @@ bool FrameStats::AppendCSV(const std::string& path, const std::string& runName) 
 		<< over(BudgetMs) << ',' << over(HitchMs) << ','
 		<< BlueJay::Stats::shaderCompiles.load() << ',' << BlueJay::Stats::bufferReallocs.load() << '\n';
 	return true;
+}
+
+void FrameStats::BeginMeasure() {
+	Reset();
+	BlueJay::Stats::shaderCompiles.store(0, std::memory_order_relaxed);
+	BlueJay::Stats::bufferReallocs.store(0, std::memory_order_relaxed);
 }

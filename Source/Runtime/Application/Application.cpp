@@ -35,9 +35,16 @@ int Run(const AppConfig& config, Game& game) {
 	// Frame Profiler
 	FrameStats stats;
 	float elapsed = 0.0f;
+	bool measuring = false;  // false during warmup
 
 	while (running) {
 	
+		const auto frameStart = std::chrono::steady_clock::now();
+		{
+			ZoneScopedN("Tracy");
+			TracyMessageL("Frame Start");
+		}
+
 		// Event 
 		{
 			ZoneScopedN("Events");
@@ -47,11 +54,23 @@ int Run(const AppConfig& config, Game& game) {
 				hotkeys.ProcessEvent(event, window);
 			}
 		}
+
 		const float deltaTime = clock.Tick();
 		elapsed += deltaTime;
 		const double frameMs = double(deltaTime) * 1000.00;
+
+		// Warmup is over: start the measured run, so the CSV and the counters cover
+		// gameplay only and not load.
+		if (!measuring && elapsed > config.warmupSeconds) {
+			stats.BeginMeasure();
+			measuring = true;
+		}
+
 		TracyPlot("Frame ms", frameMs);
-		if (elapsed > config.warmupSeconds && stats.Record(frameMs)) {
+		TracyPlot("Shader compiles", double(BlueJay::Stats::shaderCompiles.load(std::memory_order_relaxed)));
+		TracyPlot("Buffer reallocs", double(BlueJay::Stats::bufferReallocs.load(std::memory_order_relaxed)));
+
+		if (measuring && stats.Record(frameMs)) {
 			SDL_Log("Hitch: %.2f ms at %.2f s (Budget: %.2f)", frameMs, elapsed, FrameStats::BudgetMs);
 			TracyMessageL("Hitch");
 		}

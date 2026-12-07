@@ -37,10 +37,11 @@ Math types, primitive meshes, frame timing, frame-time statistics and the two me
 
 | Member | Description |
 | --- | --- |
-| `BlueJay::Stats::shaderCompiles`, `BlueJay::Stats::bufferReallocs` | Global `std::atomic<uint32_t>` counters, written to the CSV. Meant to read zero during gameplay. |
+| `BlueJay::Stats::shaderCompiles`, `BlueJay::Stats::bufferReallocs` | Global `std::atomic<uint32_t>` counters, written to the CSV. Meant to read zero during gameplay. Bumped by `CreateGraphicsPipeline` and `CreateBuffer` in [Rendering](Rendering.md). |
 | `FrameStats::BudgetMs`, `FrameStats::HitchMs` | 16.67 ms (60 FPS) and 33.3 ms (30 FPS). |
 | `bool Record(double frameMs)` | Stores a frame time; returns `true` if it exceeds `HitchMs`. |
 | `void Reset()` | Clears recorded frames. |
+| `void BeginMeasure()` | Starts the measured run: clears recorded frames and zeroes both counters, so the CSV row covers gameplay only. `Run()` calls it once when warmup ends. |
 | `bool AppendCSV(path, runName) const` | Appends one row (frames, average, 1% and 0.1% lows in ms and FPS, counts over budget and hitch, the two counters). Writes the header for a new file. Returns `false` if no frames were recorded or the file cannot be opened. |
 
 ### Memory (`BlueJay::Memory`)

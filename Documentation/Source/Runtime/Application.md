@@ -34,7 +34,7 @@ Owns the window, input and main loop. A game derives from `Game`, fills an `AppC
 
 ### `int Run(const AppConfig& config, Game& game)`
 
-Returns the process exit code: `1` if window, renderer or texture creation fails, otherwise `0`. Each frame it polls SDL events through `BindingHotkeys::ProcessEvent`, ticks the `Clock`, records the frame time, then calls `InputSystem::Update`, `Game::Update`, `Game::FixedUpdate` (0..n times), `Game::Render`, and `Window::Present`. At exit it writes the stats CSV row and calls `InputSystem::Shutdown`.
+Returns the process exit code: `1` if window, renderer or texture creation fails, otherwise `0`. Each frame it polls SDL events through `BindingHotkeys::ProcessEvent`, ticks the `Clock`, calls `FrameStats::BeginMeasure` once when `warmupSeconds` has passed, records the frame time from then on (plotting it and the two `BlueJay::Stats` counters to Tracy), then calls `InputSystem::Update`, `Game::Update`, `Game::FixedUpdate` (0..n times), `Game::Render`, and `Window::Present`. At exit it writes the stats CSV row and calls `InputSystem::Shutdown`.
 
 ## Dependencies
 

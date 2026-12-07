@@ -33,6 +33,10 @@ public:
 	// Appends a row to path, writing the header first for new files.
 	bool AppendCSV(const std::string& path, const std::string& runName) const;
 
+	// Starts the measured run: drops the frames recorded so far and zeroes the
+	// BlueJay::Stats counters, so the CSV row covers gameplay only (not load or warmup).
+	void BeginMeasure();
+
 private:
 	std::vector<double> frames;
 };
