@@ -8,7 +8,7 @@
 #include <vector>
 
 // Counters must read zero during gameplay.
-namespace bluejay::stats {
+namespace BlueJay::Stats {
 
 	// Bump whenever a shader/pipeline is created.
 	inline std::atomic<uint32_t> shaderCompiles{ 0 };

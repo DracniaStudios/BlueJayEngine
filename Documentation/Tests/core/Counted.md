@@ -13,7 +13,7 @@ The constructor increments [alive](#countedalive) and the destructor decrements 
 
 ```cpp
 Counted::alive = 0;
-bluejay::memory::PoolAllocator<Counted, 4> pool;
+BlueJay::Memory::PoolAllocator<Counted, 4> pool;
 
 Counted* a = pool.construct(7);   // alive == 1, a->id == 7
 pool.destroy(a);                  // alive == 0

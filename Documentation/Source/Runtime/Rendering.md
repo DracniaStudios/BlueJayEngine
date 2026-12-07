@@ -29,7 +29,7 @@ Fly camera. `Update(Camera&, InputSystem::InputSystem&, float dt) const` reads m
 
 | Member | Description |
 | --- | --- |
-| `Renderer(int w, int h)` | Allocates colour and depth buffers and a 1 MiB per-frame `bluejay::memory::Arena`. |
+| `Renderer(int w, int h)` | Allocates colour and depth buffers and a 1 MiB per-frame `BlueJay::Memory::Arena`. |
 | `Clear(uint32_t argb)` | Fills colour, resets depth to 1.0, resets the arena. |
 | `DrawMesh(mesh, model, view, proj, lightDir)` | Transforms vertices into the arena, culls back faces, applies ambient 0.2 + diffuse 0.8 flat lighting, clips against the near plane, and fills triangles with a depth test. |
 | `Pixels()` | Pointer to the ARGB8888 framebuffer. |

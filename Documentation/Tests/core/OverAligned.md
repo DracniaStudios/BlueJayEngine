@@ -12,7 +12,7 @@ A 32-byte struct that requires 32-byte alignment, used to test that [PoolAllocat
 Ordinary `new` only guarantees `alignof(std::max_align_t)`, typically 16 bytes. The test builds a pool of `OverAligned` and checks that every object it returns sits on a 32-byte boundary, which proves the pool allocates its buffer with the alignment of its slots.
 
 ```cpp
-bluejay::memory::PoolAllocator<OverAligned, 4> pool;
+BlueJay::Memory::PoolAllocator<OverAligned, 4> pool;
 OverAligned* a = pool.construct();
 // reinterpret_cast<std::uintptr_t>(a) % 32 == 0
 pool.destroy(a);

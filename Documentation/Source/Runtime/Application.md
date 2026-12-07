@@ -48,5 +48,5 @@ Returns the process exit code: `1` if window, renderer or texture creation fails
 - The comment above `Game` says `FixedUpdate` runs before `Update`, but `Run()` calls `Update` first and `FixedUpdate` after it.
 - `EnableFlyThrough()` is declared but `Run()` never calls it, even when `benchmarkSeconds > 0`.
 - The render size is fixed by `SCREEN_WIDTH` x `SCREEN_HEIGHT` (640x320); `AppConfig` has no resolution field.
-- `Run()`, `Game` and `AppConfig` are in the global namespace, unlike `bluejay::memory`.
+- `Run()`, `Game` and `AppConfig` are in the global namespace, unlike `BlueJay::Memory`.
 - Hitches are logged with `SDL_Log`; there is no engine logging layer yet.

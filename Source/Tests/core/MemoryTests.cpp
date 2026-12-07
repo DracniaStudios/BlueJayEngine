@@ -50,7 +50,7 @@ bool Throws(F&& f) {
 }
 
 void ArenaTests() {
-    using bluejay::memory::Arena;
+    using BlueJay::Memory::Arena;
 
     {   // Alignment is honoured for every power-of-two request, including > 16.
         Arena arena(4096);
@@ -92,7 +92,7 @@ void ArenaTests() {
 }
 
 void PoolTests() {
-    using bluejay::memory::PoolAllocator;
+    using BlueJay::Memory::PoolAllocator;
 
     {   // Regression: every slot holds its own value with no overlap.
         constexpr std::size_t kCount = 8;

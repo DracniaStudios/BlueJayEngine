@@ -43,6 +43,6 @@ bool FrameStats::AppendCSV(const std::string& path, const std::string& runName) 
 	out << runName << ',' << sorted.size() << ',' << avg << ',' << low1 << ',' << low01 << ','
 		<< 1000.0 / avg << ',' << 1000.0 / low1 << ',' << 1000.0 / low01 << ','
 		<< over(BudgetMs) << ',' << over(HitchMs) << ','
-		<< bluejay::stats::shaderCompiles.load() << ',' << bluejay::stats::bufferReallocs.load() << '\n';
+		<< BlueJay::Stats::shaderCompiles.load() << ',' << BlueJay::Stats::bufferReallocs.load() << '\n';
 	return true;
 }

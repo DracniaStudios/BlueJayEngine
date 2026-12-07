@@ -1,6 +1,6 @@
 # PoolAllocator
 
-class template in `bluejay::memory` / Implemented in: [`Core/PoolAllocator.h`](../../../Source/Runtime/Core/PoolAllocator.h)
+class template in `BlueJay::Memory` / Implemented in: [`Core/PoolAllocator.h`](../../../Source/Runtime/Core/PoolAllocator.h)
 
 ## Description
 
@@ -29,7 +29,7 @@ struct Bullet {
     Bullet(float x, float y, float speed) : x(x), y(y), speed(speed) {}
 };
 
-bluejay::memory::PoolAllocator<Bullet, 256> bullets;
+BlueJay::Memory::PoolAllocator<Bullet, 256> bullets;
 
 Bullet* Fire(float x, float y) {
     return bullets.construct(x, y, 30.0f);   // throws std::bad_alloc when all 256 are in use
