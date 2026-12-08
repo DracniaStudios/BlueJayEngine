@@ -2,6 +2,7 @@
 
 #include <Core/Clock.h>
 #include <Core/FrameStats.h>
+#include <Core/Version.h>
 
 #include <InputSystem/BindingHotkeys.h>
 #include <InputSystem/InputSystem.h>
@@ -43,6 +44,11 @@ int Run(const AppConfig& config, Game& game) {
 	float elapsed = 0.0f;
 	uint64_t frameIndex = 0;
 	bool measuring = false;  // false during warmup
+
+	if (!measuring && elapsed > config.warmupSeconds) {
+		stats.BeginMeasure();
+		measuring = true;
+	}
 
 	while (running) {
 	
@@ -106,7 +112,7 @@ int Run(const AppConfig& config, Game& game) {
 		}
 		{
 			ZoneScopedN("Present");
-			window.Present(renderer.Pixels());
+			window.Present(renderer.Pixels(), frameIndex);
 		}
 		
 		// Benchmark runs end after warmup + benchmarkSeconds; manual runs (0) go until quit.
@@ -117,9 +123,25 @@ int Run(const AppConfig& config, Game& game) {
 
 	}
 
-	stats.AppendCSV(config.statsFile, config.runName);
+	const RunInfo info{
+		BLUEJAY_BUILD_CONFIG,
+		BLUEJAY_GIT_COMMIT,
+		window.DriverName(),
+		std::to_string(SCREEN_WIDTH) + "x" + std::to_string(SCREEN_HEIGHT),
+		window.PresentModeName()
+	};
+
+	stats.AppendCSV(config.statsFile, config.runName, info);
 	stats.WriteHitchesCSV(config.hitchFile, config.runName);
 
+	// Benchmark Check
+	int exitCode = 0;
+	if (stats.InGameCompiles() > 0 || stats.InGameReallocs() > 0) {
+		SDL_Log("FAIL: %u shader compiles, %u buffer reallocs after warmup",
+			stats.InGameCompiles(), stats.InGameReallocs());
+		exitCode = 2;
+	}
+
 	inputSystem.Shutdown();  // the singleton outlives SDL, so release the gamepad first
-	return 0;          // ~Window shuts SDL down
+	return exitCode;          // ~Window shuts SDL down
 }

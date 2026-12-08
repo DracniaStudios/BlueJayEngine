@@ -24,6 +24,10 @@ struct Hitch {
 	double ms;
 };
 
+struct RunInfo {
+	std::string build, commit, driver, resolution, presentMode;
+};
+
 
 class FrameStats {
 
@@ -42,9 +46,12 @@ public:
 	void Reset();
 
 	// Appends a row to path, writing the header first for new files.
-	bool AppendCSV(const std::string& path, const std::string& runName) const;
+	bool AppendCSV(const std::string& path, const std::string& runName, const RunInfo& info) const;
 
 	bool WriteHitchesCSV(const std::string& path, const std::string& runName) const;
+
+	uint32_t InGameCompiles() const { return BlueJay::Stats::shaderCompiles.load() - compilesAtStart; }
+	uint32_t InGameReallocs() const { return BlueJay::Stats::bufferReallocs.load() - reallocsAtStart; }
 
 	// Starts the measured run: drops the frames recorded so far and zeroes the
 	// BlueJay::Stats counters, so the CSV row covers gameplay only (not load or warmup).
@@ -53,6 +60,8 @@ public:
 private:
 	std::vector<double> frames;
 	std::vector<Hitch> hitches;
+	uint32_t compilesAtStart = 0;
+	uint32_t reallocsAtStart = 0;
 };
 
 #endif // FRAME_STATS_H

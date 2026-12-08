@@ -13,7 +13,7 @@ struct AppConfig {
 	std::string title = "BlueJay";
 	
 	std::string bindingsFile = "bindings.cfg";
-	std::string statsFile = "frametimes.csv";
+	std::string statsFile = "frametimes_v2.csv";
 	std::string hitchFile = "hitches.csv";
 	std::string runName = "manual";
 

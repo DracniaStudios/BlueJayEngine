@@ -34,13 +34,14 @@ public:
 	void Shutdown(); // safe to call more than once
 
 	// Shows a SCREEN_WIDTH x SCREEN_HEIGHT ARGB8888 framebuffer.
-	void Present(const uint32_t* pixels);
+	void Present(const uint32_t* pixels, uint64_t frameIndex);
 	void SetTitle(const char* text);
 	void SetMouseCaptured(bool captured);
 
 	void UseBenchmarkPresentMode(); // Use SDL_RENDER_PRESENTVSYNC to limit framerate to monitor refresh rate. This is the default.
 	const char* PresentModeName() const { return presentModeName; }
 
+	const char* DriverName() const;
 
 private:
 	SDL_Window* sdlWindow = nullptr;

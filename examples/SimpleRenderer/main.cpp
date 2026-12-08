@@ -50,6 +50,9 @@ int main(int argc, char* argv[]) {
 			config.runName = "flythrough";
 			game.EnableFlyThrough();
 		}
+		else if (arg == "--seconds" && i + 1 < argc) { config.benchmarkSeconds = std::stof(argv[++i]); }
+		else if (arg == "--run" && i + 1 < argc) { config.runName = argv[++i]; }
+		else if (arg == "--csv" && i + 1 < argc) { config.statsFile = argv[++i]; }
 		else {
 			std::cerr << "Unknown argument: " << arg << "\nUsage: SimpleRenderer [--flythrough]\n";
 			return 1;

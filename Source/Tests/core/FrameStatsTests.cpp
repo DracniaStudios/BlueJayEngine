@@ -39,6 +39,7 @@ void MeasuredRunTests() {
     std::filesystem::remove(path);
 
     FrameStats stats;
+    const RunInfo info{ "Debug", "abc1234", "vulkan", "640x320", "vsync" };
 
     // Load and warmup: a long frame, pipelines compiled, buffers allocated.
     stats.Record(500.0);
@@ -47,7 +48,7 @@ void MeasuredRunTests() {
 
     stats.BeginMeasure();
     Check(Stats::shaderCompiles == 0 && Stats::bufferReallocs == 0, "BeginMeasure zeroes the counters");
-    Check(!stats.AppendCSV(path.string(), "empty"), "BeginMeasure drops the frames recorded before it");
+    Check(!stats.AppendCSV(path.string(), "empty", info), "BeginMeasure drops the frames recorded before it");
     Check(!std::filesystem::exists(path), "no file is written when there are no frames");
 
     // Gameplay: three frames (two over budget, one of them a hitch) and two buffer reallocs.
@@ -56,17 +57,18 @@ void MeasuredRunTests() {
     stats.Record(40.0);
     Stats::bufferReallocs = 2;
 
-    Check(stats.AppendCSV(path.string(), "first"), "AppendCSV writes a row");
-    Check(stats.AppendCSV(path.string(), "second"), "AppendCSV appends to an existing file");
+    Check(stats.AppendCSV(path.string(), "first", info), "AppendCSV writes a row");
+    Check(stats.AppendCSV(path.string(), "second", info), "AppendCSV appends to an existing file");
 
     const std::vector<std::string> lines = ReadLines(path);
     Check(lines.size() == 3, "one header, then one row per call");
     if (lines.size() == 3) {
         Check(lines[0].starts_with("run,frames,avg_ms,"), "the header comes first");
-        Check(lines[0].ends_with(",over_16_67,over_33_3,shader_compiles,buffer_reallocs"),
-              "the header ends with the over-budget and counter columns");
+        Check(lines[0].ends_with(",over_16_67,over_33_3,shader_compiles,buffer_reallocs,build,commit,driver,resolution,present_mode"),
+              "the header ends with the over-budget, counter and run info columns");
         Check(lines[1].starts_with("first,3,"), "the row holds the run name and the measured frame count");
-        Check(lines[1].ends_with(",2,1,0,2"), "over 16.67, over 33.3, shader compiles, buffer reallocs");
+        Check(lines[1].ends_with(",2,1,0,2,Debug,abc1234,vulkan,640x320,vsync"),
+              "over 16.67, over 33.3, shader compiles, buffer reallocs, run info");
         Check(lines[2].starts_with("second,3,"), "the second row is not preceded by another header");
     }
 
