@@ -56,16 +56,16 @@ int Run(const AppConfig& config, Game& game) {
 			TracyMessageL("Hitch");
 		}
 
-		{
-			ZoneScopedN("Update");
-			inputSystem.Update();
-			if (!game.Update(deltaTime)) { running = false; }
-		}
+		inputSystem.Update();
 		{
 			ZoneScopedN("FixedUpdate");
 			fixedStep.Accumulate(deltaTime);
 			while (fixedStep.Step()) { game.FixedUpdate(fixedStep.StepSeconds()); }
 			game.fixedAlpha_ = fixedStep.Alpha();
+		}
+		{
+			ZoneScopedN("Update");
+			if (!game.Update(deltaTime)) { running = false; }
 		}
 		{
 			ZoneScopedN("Render");

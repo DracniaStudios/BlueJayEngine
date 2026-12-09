@@ -26,11 +26,13 @@ struct SDL_Gamepad;
 namespace InputSystem {
 
 	constexpr int KEY_NULL = 0;                 // SDL_SCANCODE_UNKNOWN: no key bound
-	constexpr int kMaxKeys = 512;               // >= SDL_SCANCODE_COUNT (checked in the .cpp)
+	constexpr int MAX_KEYS = 512;               // >= SDL_SCANCODE_COUNT (checked in the .cpp)
 	constexpr int GAMEPAD_BUTTON_NONE = -1;     // no gamepad binding
 	constexpr int GAMEPAD_TRIGGER_LEFT = 100;   // analog trigger used as a button
 	constexpr int GAMEPAD_TRIGGER_RIGHT = 101;
-	constexpr int kMaxButtons = 128;
+	constexpr int MAX_BUTTONS = 128;
+	constexpr const char* LEFT_TRIGGER_NAME = "lefttrigger";   // names used in the bindings file
+	constexpr const char* RIGHT_TRIGGER_NAME = "righttrigger";
 
 	enum ActionType : uint8_t {
 		NO_ACTION = 0,
@@ -86,8 +88,8 @@ namespace InputSystem {
 
 		std::vector<int> pressedButtons;  // Gamepad buttons pressed this frame
 		std::vector<int> releasedButtons; // Gamepad buttons released this frame
-		std::array<bool, kMaxButtons> buttonsDown{};
-		std::array<bool, kMaxButtons> buttonsPrev{};
+		std::array<bool, MAX_BUTTONS> buttonsDown{};
+		std::array<bool, MAX_BUTTONS> buttonsPrev{};
 
 		// Filled by ProcessEvent, published to the vectors above by Update().
 		std::vector<int> pendingPressed;

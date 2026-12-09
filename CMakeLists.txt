@@ -7,7 +7,7 @@ project(BlueJay
   # Sentry, ...) are C, and their targets propagate C feature requirements.
   LANGUAGES C CXX)
 
-set(PRODUCTION_BUILD OFF CACHE BOOL "Production Build" FORCE)
+set(PRODUCTION_BUILD OFF CACHE BOOL "Production Build")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/Build")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/Library")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/Archive")  # static libs (.lib/.a)
@@ -19,10 +19,10 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/Archive")  # static libs
 # or FetchContent) adds ONLY the library: no tests, no install rules.
 # ---------------------------------------------------------------------------
 option(BLUEJAY_BUILD_TESTS "Build the BlueJay tests" OFF)
-option(BLUEJAY_BUILD_EXAMPLES "Build the example programs in examples/" ON)
+option(BLUEJAY_BUILD_EXAMPLES "Build the example programs in examples/" ${PROJECT_IS_TOP_LEVEL})
 option(BLUEJAY_INSTALL "Generate install rules and find_package(BlueJay) files" ${PROJECT_IS_TOP_LEVEL})
 option(BLUEJAY_HEADLESS
-  "Build without window/audio/input backends (tests, CI, servers). Every system must update with rendering off."
+  "Defines BLUEJAY_HEADLESS for the library. Not yet honoured by the code: Window and InputSystem still require SDL."
   OFF)
 
 include(GNUInstallDirs)
@@ -34,12 +34,13 @@ include(GNUInstallDirs)
 # Source/Runtime is the include root, so includes name the module:
 #   #include <Core/ArenaAllocator.h>
 #
-# BLUEJAY_MODULES lists the modules that are part of the library so far. Only
-# these are installed and covered by the header tests. Add a module here once
-# its code compiles inside BlueJay.
+# BLUEJAY_MODULES lists the modules that are part of the library so far. It is
+# the single source of truth: only these modules are compiled, installed and
+# covered by the header tests. Add a module here once its code compiles inside
+# BlueJay and its public headers pass CheckPublicHeaders.
 # ---------------------------------------------------------------------------
 set(BLUEJAY_RUNTIME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Source/Runtime")
-set(BLUEJAY_MODULES Core)
+set(BLUEJAY_MODULES Core Application InputSystem Rendering)
 
 # ---------------------------------------------------------------------------
 # Generated version header (lives in the build tree, installed with the rest)
@@ -66,14 +67,6 @@ if (POLICY CMP0141)
   endif()
 endif()
 
-if (MSVC)
-	set(RUNTIME "<MultiThreaded$<$<CONFIG:Debug>:Debug>")
-	set(RUNTIME "<MultiThreaded$<$<CONFIG:Release>:Release>")
-	#add_compile_options(arch/AVX2)
-else()
-	#add_compile_options(0mavx2 -CMakeFindDependencyMacro)
-endif()
-
 include (CheckIPOSupported)
 check_ipo_supported(RESULT ipo_supported OUTPUT ipo_error)
 if (ipo_supported)
@@ -92,11 +85,16 @@ endif()
 # the per-module split (see docs/ARCHITECTURE.md).
 # ---------------------------------------------------------------------------
 
-# Recursively glob every module under Source/Runtime.
-file(GLOB_RECURSE BLUEJAY_RUNTIME_SOURCES CONFIGURE_DEPENDS
-  "${BLUEJAY_RUNTIME_DIR}/*.cpp"
-  "${BLUEJAY_RUNTIME_DIR}/*.h"
-  "${BLUEJAY_RUNTIME_DIR}/*.hpp")
+# Glob only the modules listed in BLUEJAY_MODULES, so a stray .cpp in an
+# unlisted module (e.g. Physics) cannot slip into the library.
+set(BLUEJAY_RUNTIME_SOURCES "")
+foreach(_module IN LISTS BLUEJAY_MODULES)
+  file(GLOB_RECURSE _module_sources CONFIGURE_DEPENDS
+    "${BLUEJAY_RUNTIME_DIR}/${_module}/*.cpp"
+    "${BLUEJAY_RUNTIME_DIR}/${_module}/*.h"
+    "${BLUEJAY_RUNTIME_DIR}/${_module}/*.hpp")
+  list(APPEND BLUEJAY_RUNTIME_SOURCES ${_module_sources})
+endforeach()
 
 add_library(bluejay_engine STATIC
   Source/Version.cpp
