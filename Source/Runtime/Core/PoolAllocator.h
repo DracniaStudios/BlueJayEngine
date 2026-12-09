@@ -50,6 +50,9 @@ namespace BlueJay::Memory {
 
 		~PoolAllocator()
 		{
+			// Does NOT destroy live objects: callers must destroy() everything they
+			// constructed first. Only the raw buffer is released here.
+			//
 			// Must mirror the aligned new above — pairing a plain operator delete[]
 			// with an aligned operator new[] is undefined.
 			::operator delete[](poolBuffer, std::align_val_t{ alignof(Node) });
@@ -76,8 +79,15 @@ namespace BlueJay::Memory {
 			Node* node = freeList;
 			freeList = freeList->next;
 
-			// Placement new to construct the object in that slot
-			return ::new (static_cast<void*>(node)) Object(std::forward<Args>(args)...);
+			// Placement new to construct the object in that slot. If the constructor
+			// throws, return the slot to the free list so it is not lost.
+			try {
+				return ::new (static_cast<void*>(node)) Object(std::forward<Args>(args)...);
+			} catch (...) {
+				node->next = freeList;
+				freeList = node;
+				throw;
+			}
 		}
 
 		// Call destructor and return memory back to the pool

@@ -52,9 +52,7 @@ namespace InputSystem {
 
 	bool InputSystem::KeyDown(int key) const {
 		if (key <= KEY_NULL || key >= kMaxKeys) { return false; }
-		int count = 0;
-		const bool* state = SDL_GetKeyboardState(&count);
-		return key < count && state[key];
+		return Contains(heldKeys, key);  // frame snapshot, so Down agrees with Pressed
 	}
 
 	bool InputSystem::ButtonDown(int button) const {
@@ -230,7 +228,7 @@ namespace InputSystem {
 		CreateAction(ACTION_MOVE_INTERACT, "Interact", SDL_SCANCODE_F, SDL_GAMEPAD_BUTTON_WEST);
 		CreateAction(ACTION_MOVE_JUMP, "Jump", SDL_SCANCODE_SPACE, SDL_GAMEPAD_BUTTON_SOUTH);
 
-		CreateAction(ACTION_USE_ARTIFACT, "Artifact_Interact", SDL_SCANCODE_E, SDL_GAMEPAD_BUTTON_BACK);
+		CreateAction(ACTION_USE_ARTIFACT, "Artifact_Interact", SDL_SCANCODE_E, GAMEPAD_BUTTON_NONE);  // Back belongs to UI Back
 		CreateAction(ACTION_USE_ARTIFACT_RIGHT, "Artifact_Right", SDL_SCANCODE_R, SDL_GAMEPAD_BUTTON_RIGHT_STICK);
 		CreateAction(ACTION_USE_ARTIFACT_LEFT, "Artifact_Left", SDL_SCANCODE_Q, SDL_GAMEPAD_BUTTON_GUIDE);
 
@@ -267,8 +265,8 @@ namespace InputSystem {
 	}
 
 	std::string InputSystem::ButtonName(int button) {
-		if (button == GAMEPAD_TRIGGER_LEFT) { return "lefttrigger"; }
-		if (button == GAMEPAD_TRIGGER_RIGHT) { return "righttrigger"; }
+		if (button == GAMEPAD_TRIGGER_LEFT) { return kLeftTriggerName; }
+		if (button == GAMEPAD_TRIGGER_RIGHT) { return kRightTriggerName; }
 		if (button < 0 || button >= SDL_GAMEPAD_BUTTON_COUNT) { return "none"; }
 		const char* name = SDL_GetGamepadStringForButton(SDL_GamepadButton(button));
 		return name ? name : "none";
@@ -322,8 +320,8 @@ namespace InputSystem {
 			}
 
 			int button = GAMEPAD_BUTTON_NONE;
-			if (buttonText == "lefttrigger") { button = GAMEPAD_TRIGGER_LEFT; }
-			else if (buttonText == "righttrigger") { button = GAMEPAD_TRIGGER_RIGHT; }
+			if (buttonText == kLeftTriggerName) { button = GAMEPAD_TRIGGER_LEFT; }
+			else if (buttonText == kRightTriggerName) { button = GAMEPAD_TRIGGER_RIGHT; }
 			else if (buttonText != "none") {
 				const SDL_GamepadButton b = SDL_GetGamepadButtonFromString(buttonText.c_str());
 				button = (b == SDL_GAMEPAD_BUTTON_INVALID) ? target->button : int(b);

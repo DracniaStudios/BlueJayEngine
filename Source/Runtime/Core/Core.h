@@ -124,39 +124,19 @@ struct Color4 { // 0-255
 	unsigned int r, g, b, a;
 };
 
+inline unsigned int ClampChannel(int v) { return unsigned(std::clamp(v, 0, 255)); }
+
 inline Color4 operator+(const Color4 a, const Color4 b) {
-	auto clamp = [](unsigned int a) {
-		
-		if (a > 255) a = 255;
-		return a;
-	};
-	return { clamp(a.r + b.r), clamp(a.g + b.g), clamp(a.b + b.b), clamp(a.a + b.a) };
+	return { ClampChannel(int(a.r + b.r)), ClampChannel(int(a.g + b.g)),
+	         ClampChannel(int(a.b + b.b)), ClampChannel(int(a.a + b.a)) };
 }
 inline Color4 operator-(const Color4 a, const Color4 b) {
-	auto clamp = [](unsigned int a) {
-		
-		if (a > 255) a = 255;
-		return a;
-	};
-	return { clamp(a.r - b.r), clamp(a.g - b.g), clamp(a.b - b.b), clamp(a.a - b.a) };
+	return { ClampChannel(int(a.r) - int(b.r)), ClampChannel(int(a.g) - int(b.g)),
+	         ClampChannel(int(a.b) - int(b.b)), ClampChannel(int(a.a) - int(b.a)) };
 }
 
 /// Primitives 
 
-inline Mesh MakeCube() {
-	Mesh m;
-	m.vertices = { { -1, -1, -1 },{ 1, -1, -1 },{ 1, 1, -1 },{ -1, 1, -1 },
-				  { -1, -1, 1 },{ 1, -1, 1 },{ 1, 1, 1 },{ -1, 1, 1 } };
-	const Vector3 red{ 0.9f, 0.3f, 0.3f }, green{ 0.3f, 0.85f, 0.4f }, blue{ 0.3f, 0.5f, 0.95f },
-		yellow{ 0.95f, 0.85f, 0.3f }, magenta{ 0.85f, 0.4f, 0.9f }, cyan{ 0.3f, 0.85f, 0.9f };
-	m.triangles = { { 4, 5, 6, red },{ 4, 6, 7, red },      // +Z
-			  { 1, 0, 3, green },{ 1, 3, 2, green },    // -Z
-			  { 5, 1, 2, blue },{ 5, 2, 6, blue },     // +X
-			  { 0, 4, 7, yellow },{ 0, 7, 3, yellow },   // -X
-			  { 7, 6, 2, magenta },{ 7, 2, 3, magenta },  // +Y
-			  { 0, 1, 5, cyan },{ 0, 5, 4, cyan } };    // -Y
-	return m;
-}
 inline Mesh MakeCube(
 	const Vector3 zp,
 	const Vector3 zm,
@@ -177,6 +157,11 @@ inline Mesh MakeCube(
 	return m;
 }
 
+inline Mesh MakeCube() {
+	return MakeCube({ 0.9f, 0.3f, 0.3f }, { 0.3f, 0.85f, 0.4f }, { 0.3f, 0.5f, 0.95f },
+	                { 0.95f, 0.85f, 0.3f }, { 0.85f, 0.4f, 0.9f }, { 0.3f, 0.85f, 0.9f });
+}
+
 inline Mesh MakePyramid(
 	const Vector3 zp,
 	const Vector3 zm,
@@ -191,12 +176,8 @@ inline Mesh MakePyramid(
 	return m;
 }
 inline Mesh MakePyramid() {
-	Mesh m;
-	m.vertices = { { -1, -1, -1 },{ 1, -1, -1 },{ 1, -1, 1 },{ -1, -1, 1 },{ 0, 1.2f, 0 } };
 	const Vector3 orange{ 0.95f, 0.55f, 0.2f }, white{ 0.9f, 0.9f, 0.9f };
-	m.triangles = { { 0, 1, 2, white },{ 0, 2, 3, white },  // base (-Y)
-			  { 0, 4, 1, orange },{ 1, 4, 2, orange },{ 2, 4, 3, orange },{ 3, 4, 0, orange } };
-	return m;
+	return MakePyramid(orange, orange, orange, orange, white);
 }
 
 #endif

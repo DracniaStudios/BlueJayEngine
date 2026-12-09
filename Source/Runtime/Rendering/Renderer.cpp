@@ -15,16 +15,16 @@ namespace {
 	// to clip depth 0, so a vertex is inside when z >= 0 (which also implies w > 0).
 	// A triangle clipped by one plane yields at most 4 vertices; returns the count.
 	int ClipNear(const ClipVertex in[3], ClipVertex out[4]) {
-	int n = 0;
-	for (int i = 0; i < 3; ++i) {
-		const ClipVertex& current = in[i];
-		const ClipVertex& next = in[(i + 1) % 3];
-		const bool currentInverse = current.z >= 0.0f, nextInverse = next.z >= 0.0f;
-		if (currentInverse) out[n++] = current;
-		if (currentInverse != nextInverse) out[n++] = LerpClip(current, next, current.z / (current.z - next.z));
+		int n = 0;
+		for (int i = 0; i < 3; ++i) {
+			const ClipVertex& current = in[i];
+			const ClipVertex& next = in[(i + 1) % 3];
+			const bool currentInside = current.z >= 0.0f, nextInside = next.z >= 0.0f;
+			if (currentInside) out[n++] = current;
+			if (currentInside != nextInside) out[n++] = LerpClip(current, next, current.z / (current.z - next.z));
+		}
+		return n;
 	}
-	return n;
-}
 
 } // namespace
 
@@ -43,14 +43,18 @@ void Renderer::DrawMesh(const Mesh& mesh, const Matrix4x4& model,
 	const Matrix4x4 modelView = view * model;
 	const Matrix4x4 clip = proj * modelView;
 
-	// Per-frame clip-space vertex buffer lives in the BlueJay arena.
+	// Per-frame clip-space and view-space vertex buffers live in the BlueJay arena.
+	const size_t vertexCount = mesh.vertices.size();
 	auto* clipVertex = static_cast<ClipVertex*>(
-		pixelAllocator.allocate(mesh.vertices.size() * sizeof(ClipVertex), alignof(ClipVertex)));
+		pixelAllocator.allocate(vertexCount * sizeof(ClipVertex), alignof(ClipVertex)));
+	auto* viewVertex = static_cast<Vector3*>(
+		pixelAllocator.allocate(vertexCount * sizeof(Vector3), alignof(Vector3)));
 
-	for (size_t i = 0; i < mesh.vertices.size(); ++i) {
+	for (size_t i = 0; i < vertexCount; ++i) {
 		float w;
 		const Vector3 c = TransformPoint(clip, mesh.vertices[i], &w);
 		clipVertex[i] = { c.x, c.y, c.z, w };
+		viewVertex[i] = TransformPoint(modelView, mesh.vertices[i]);
 	}
 
 	// Clip space -> screen space (perspective divide + viewport transform).
@@ -63,9 +67,9 @@ void Renderer::DrawMesh(const Mesh& mesh, const Matrix4x4& model,
 	for (const Triangle& t : mesh.triangles) {
 
 		// Face normal in view space, for culling and lighting.
-		const Vector3 vertexA = TransformPoint(modelView, mesh.vertices[size_t(t.a)]);
-		const Vector3 vertexB = TransformPoint(modelView, mesh.vertices[size_t(t.b)]);
-		const Vector3 vertexC = TransformPoint(modelView, mesh.vertices[size_t(t.c)]);
+		const Vector3 vertexA = viewVertex[t.a];
+		const Vector3 vertexB = viewVertex[t.b];
+		const Vector3 vertexC = viewVertex[t.c];
 		const Vector3 normal = Normalize(CrossProduct(vertexB - vertexA, vertexC - vertexA));
 		if (DotProduct(normal, vertexA) >= 0.0f) continue;  // back face
 
