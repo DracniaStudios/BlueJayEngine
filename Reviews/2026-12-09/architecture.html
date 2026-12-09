@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Architecture review for BlueJayEngine, 2026-12-09</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose" });
+</script>
+<style>
+  .seam { border-style: dashed; }
+  .leak { color: #dc2626; }
+  .deep { background: linear-gradient(135deg, #0f172a, #1e293b); color: #f8fafc; }
+  .lbl { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; }
+</style>
+</head>
+<body class="bg-stone-50 text-slate-900 font-sans">
+<main class="max-w-5xl mx-auto px-6 py-12 space-y-12">
+
+<header class="space-y-3">
+  <h1 class="font-serif text-3xl">BlueJayEngine architecture review</h1>
+  <p class="text-sm text-slate-600 font-mono">origin/main @ eff9a83 &middot; 2026-12-09 &middot; unattended run, no candidate grilled</p>
+  <div class="flex flex-wrap gap-4 text-xs text-slate-600">
+    <span class="flex items-center gap-1"><span class="inline-block w-4 h-3 border border-slate-500"></span> module</span>
+    <span class="flex items-center gap-1"><span class="inline-block w-6 border-t-2 border-dashed border-slate-500"></span> seam</span>
+    <span class="flex items-center gap-1"><span class="leak font-bold">&rarr;</span> leakage</span>
+    <span class="flex items-center gap-1"><span class="inline-block w-4 h-3 deep"></span> deep module</span>
+  </div>
+</header>
+
+<section id="candidates" class="space-y-10">
+
+<!-- 1 -->
+<article id="c1" class="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+  <h2 class="font-serif text-2xl">1. Put the platform behind one seam with two adapters</h2>
+  <div class="flex gap-2 text-xs">
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Strong</span>
+    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">ports &amp; adapters</span>
+  </div>
+  <ul class="font-mono text-sm text-slate-700">
+    <li>Source/Runtime/Application/Application.cpp</li>
+    <li>Source/Runtime/Rendering/Window.{h,cpp}</li>
+    <li>Source/Runtime/InputSystem/InputSystem.cpp, BindingHotkeys.cpp</li>
+    <li>CMakeLists.txt:24-26, 125-126</li>
+  </ul>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-4"><p class="lbl text-slate-500 mb-2">Before</p>
+<pre class="mermaid">
+flowchart TD
+  Run --> Window
+  Run --> InputSystem
+  Run --> BindingHotkeys
+  Run -->|SDL_PollEvent| SDL
+  Window --> SDL
+  InputSystem --> SDL
+  BindingHotkeys --> SDL
+  classDef leak stroke:#dc2626,stroke-width:2px;
+  class SDL leak
+</pre></div>
+    <div class="rounded-lg border border-slate-200 p-4"><p class="lbl text-slate-500 mb-2">After</p>
+<pre class="mermaid">
+flowchart TD
+  Run --> P[Platform interface]
+  P -.seam.-> S[SDL adapter]
+  P -.seam.-> N[Null adapter / headless]
+  classDef deep fill:#0f172a,color:#fff,stroke:#0f172a;
+  class P deep
+</pre></div>
+  </div>
+  <p><strong>Problem.</strong> Four modules reach SDL on their own, and <code>BLUEJAY_HEADLESS</code> has no seam to switch.</p>
+  <p><strong>Solution.</strong> One platform module owns surface, event pump, input snapshot and present; SDL and null adapters sit behind it.</p>
+  <ul class="list-disc pl-6 text-sm">
+    <li>Two adapters: the seam is real</li>
+    <li>Headless selects an adapter</li>
+    <li>Locality: SDL in one module</li>
+    <li>Frame loop testable in CI</li>
+  </ul>
+</article>
+
+<!-- 2 -->
+<article id="c2" class="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+  <h2 class="font-serif text-2xl">2. Deepen InputSystem into an action map the game owns</h2>
+  <div class="flex gap-2 text-xs">
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Strong</span>
+    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">in-process</span>
+  </div>
+  <ul class="font-mono text-sm text-slate-700">
+    <li>Source/Runtime/InputSystem/InputSystem.{h,cpp}</li>
+    <li>Source/Runtime/InputSystem/BindingHotkeys.{h,cpp}</li>
+    <li>Source/Runtime/Rendering/CameraController.cpp</li>
+    <li>examples/SimpleRenderer/main.cpp</li>
+  </ul>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-4"><p class="lbl text-slate-500 mb-3">Before: interface vs implementation</p>
+      <div class="flex items-end gap-6 h-64">
+        <div class="flex flex-col items-center gap-1"><div class="w-20 h-56 border-2 border-slate-500 bg-slate-100 flex items-center justify-center text-center lbl p-1">public table, int ids, Veil enum, key lists, rebind state, singleton</div><span class="lbl">interface</span></div>
+        <div class="flex flex-col items-center gap-1"><div class="w-20 h-60 border-2 border-slate-500 bg-white flex items-center justify-center text-center lbl p-1">live poll + snapshot, split rebind</div><span class="lbl">implementation</span></div>
+      </div>
+      <p class="text-xs leak mt-2">ACTION_USE_ARTIFACT, ACTION_USE_FLASHLIGHT leak from Veil</p>
+    </div>
+    <div class="rounded-lg border border-slate-200 p-4"><p class="lbl text-slate-500 mb-3">After</p>
+      <div class="flex items-end gap-6 h-64">
+        <div class="flex flex-col items-center gap-1"><div class="w-20 h-16 border-2 border-slate-900 bg-slate-100 flex items-center justify-center text-center lbl p-1">register, query, rebind, persist</div><span class="lbl">interface</span></div>
+        <div class="flex flex-col items-center gap-1"><div class="w-20 h-60 deep flex items-center justify-center text-center lbl p-1">one snapshot, bindings, rebinding, file format</div><span class="lbl">implementation</span></div>
+      </div>
+    </div>
+  </div>
+  <p><strong>Problem.</strong> The interface is as wide as the implementation, ships a game's verbs, and answers Down and Pressed from different sources.</p>
+  <p><strong>Solution.</strong> Game registers actions and gets handles; the module answers every query from one snapshot fed by the platform adapter.</p>
+  <ul class="list-disc pl-6 text-sm">
+    <li>Interface shrinks to four verbs</li>
+    <li>Engine stops shipping game verbs</li>
+    <li>Tests feed snapshots, no SDL</li>
+    <li>Locality: rebinding in one path</li>
+  </ul>
+</article>
+
+<!-- 3 -->
+<article id="c3" class="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+  <h2 class="font-serif text-2xl">3. One math module that owns the coordinate contract</h2>
+  <div class="flex gap-2 text-xs">
+    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Strong</span>
+    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">in-process</span>
+  </div>
+  <ul class="font-mono text-sm text-slate-700">
+    <li>Source/Runtime/Core/Core.h</li>
+    <li>Source/Runtime/Rendering/Camera.h</li>
+    <li>Source/Runtime/Physics/Physics.h, PhysicsWorld.h</li>
+  </ul>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-4"><p class="lbl text-slate-500 mb-2">Before</p>
+<pre class="mermaid">
+flowchart LR
+  Camera --> CoreH["Core.h: math + mesh + colour + primitives (RH, -Z fwd)"]
+  Renderer --> CoreH
+  PhysicsH["Physics.h (+Z fwd, X- right)"] --> Raylib["raylib Vector3 + 180 lines of operators"]
+  CoreH -. same global names .- Raylib
+  classDef leak stroke:#dc2626,stroke-width:2px;
+  class Raylib,PhysicsH leak
+</pre></div>
+    <div class="rounded-lg border border-slate-200 p-4"><p class="lbl text-slate-500 mb-2">After</p>
+<pre class="mermaid">
+flowchart LR
+  Camera --> M["BlueJay::Math (handedness, units, clip range)"]
+  Renderer --> M
+  Physics --> M
+  Renderer --> Mesh[Mesh + primitives]
+  classDef deep fill:#0f172a,color:#fff,stroke:#0f172a;
+  class M deep
+</pre></div>
+  </div>
+  <p><strong>Problem.</strong> Two math vocabularies share global names, and handedness is stated twice, differently.</p>
+  <p><strong>Solution.</strong> One <code>BlueJay::Math</code> module states the coordinate contract once; mesh and primitives move to Rendering; the raylib operator block is deleted.</p>
+  <ul class="list-disc pl-6 text-sm">
+    <li>Leverage: one vocabulary everywhere</li>
+    <li>Coordinate contract written once</li>
+    <li>Delete ~180 duplicate lines</li>
+  </ul>
+</article>
+
+<!-- 4 -->
+<article id="c4" class="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+  <h2 class="font-serif text-2xl">4. A frame-loop module with an injectable clock</h2>
+  <div class="flex gap-2 text-xs">
+    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">Worth exploring</span>
+    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">local-substitutable</span>
+  </div>
+  <ul class="font-mono text-sm text-slate-700">
+    <li>Source/Runtime/Application/Application.{h,cpp}</li>
+    <li>Source/Runtime/Core/Clock.h, FrameStats.{h,cpp}</li>
+  </ul>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-4"><p class="lbl text-slate-500 mb-2">Before: Run() cross-section</p>
+      <div class="space-y-1">
+        <div class="h-8 border-l-4 border-slate-400 bg-slate-50 pl-2 flex items-center lbl">platform setup</div>
+        <div class="h-8 border-l-4 border-slate-400 bg-slate-50 pl-2 flex items-center lbl">clock tick</div>
+        <div class="h-8 border-l-4 border-red-500 bg-red-50 pl-2 flex items-center lbl">update, then fixed step (header says the reverse)</div>
+        <div class="h-8 border-l-4 border-slate-400 bg-slate-50 pl-2 flex items-center lbl">stats + hitch log</div>
+        <div class="h-8 border-l-4 border-slate-400 bg-slate-50 pl-2 flex items-center lbl">benchmark exit</div>
+        <div class="h-8 border-l-4 border-slate-400 bg-slate-50 pl-2 flex items-center lbl">render + present</div>
+      </div>
+    </div>
+    <div class="rounded-lg border border-slate-200 p-4"><p class="lbl text-slate-500 mb-2">After</p>
+      <div class="space-y-1">
+        <div class="h-8 border-l-4 border-slate-400 bg-slate-50 pl-2 flex items-center lbl">Run: wiring</div>
+        <div class="h-24 deep pl-2 flex items-center lbl rounded">FrameLoop(clock, game): ticks, alpha, order</div>
+        <div class="h-8 border-l-4 border-slate-300 border-dashed bg-white pl-2 flex items-center lbl">observers: stats, benchmark</div>
+      </div>
+    </div>
+  </div>
+  <p><strong>Problem.</strong> <code>Run</code> mixes five concerns and its fixed-tick order contradicts <code>Application.h:32</code>, with no way to test either.</p>
+  <p><strong>Solution.</strong> Extract the schedule into a module that takes a clock and the game; stats and benchmark exit observe frame time.</p>
+  <ul class="list-disc pl-6 text-sm">
+    <li>Tick order pinned by tests</li>
+    <li>Locality: schedule in one module</li>
+    <li>Run shrinks to wiring</li>
+  </ul>
+</article>
+
+<!-- 5 -->
+<article id="c5" class="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+  <h2 class="font-serif text-2xl">5. Make the renderer's frame and framebuffer explicit</h2>
+  <div class="flex gap-2 text-xs">
+    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">Worth exploring</span>
+    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">in-process</span>
+  </div>
+  <ul class="font-mono text-sm text-slate-700">
+    <li>Source/Runtime/Rendering/Renderer.{h,cpp}</li>
+    <li>Source/Runtime/Rendering/Window.{h,cpp}</li>
+    <li>Source/Runtime/Application/Application.cpp:30, 76</li>
+  </ul>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-4"><p class="lbl text-slate-500 mb-2">Before</p>
+<pre class="mermaid">
+flowchart LR
+  K["SCREEN_WIDTH / HEIGHT (header constant)"] --> Run
+  K --> Window
+  Run --> R["Renderer: Clear() also resets arena"]
+  R -->|raw pixels| Window
+  classDef leak stroke:#dc2626,stroke-width:2px;
+  class K leak
+</pre></div>
+    <div class="rounded-lg border border-slate-200 p-4"><p class="lbl text-slate-500 mb-2">After</p>
+<pre class="mermaid">
+flowchart LR
+  R["Renderer: BeginFrame, Draw"] --> F["Framebuffer {pixels, w, h, pitch}"]
+  F -.seam.-> P[Presenter = platform adapter]
+  classDef deep fill:#0f172a,color:#fff,stroke:#0f172a;
+  class R deep
+</pre></div>
+  </div>
+  <p><strong>Problem.</strong> Frame lifetime hides in <code>Clear</code>, and renderer and window agree on size only through a shared constant.</p>
+  <p><strong>Solution.</strong> Renderer exposes begin-frame and a framebuffer view; the presenter presents any size.</p>
+  <ul class="list-disc pl-6 text-sm">
+    <li>Frame lifetime in the interface</li>
+    <li>Rasterizer testable on pixels</li>
+    <li>Same seam serves SDL3 GPU</li>
+  </ul>
+</article>
+
+<!-- 6 -->
+<article id="c6" class="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+  <h2 class="font-serif text-2xl">6. Take the Veil editor and physics out of the engine tree</h2>
+  <div class="flex gap-2 text-xs">
+    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">Worth exploring</span>
+    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">deletion test</span>
+  </div>
+  <ul class="font-mono text-sm text-slate-700">
+    <li>Source/Editor/* (18 files, ~4,100 lines)</li>
+    <li>Source/Runtime/Physics/Physics.h, PhysicsWorld.h</li>
+  </ul>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-4"><p class="lbl text-slate-500 mb-2">Before</p>
+      <div class="grid grid-cols-2 gap-2 h-56">
+        <div class="border-2 border-slate-500 p-2 lbl">Core, Rendering, Input, Application <span class="block text-emerald-700 mt-1">compiled</span></div>
+        <div class="border-2 border-red-400 p-2 lbl leak">Editor <span class="block mt-1">needs SceneManager.h, Player.h, raylib</span></div>
+        <div class="border-2 border-red-400 p-2 lbl leak col-span-2">Physics <span class="block mt-1">needs Collider.h, raylib, nlohmann; no .cpp</span></div>
+      </div>
+    </div>
+    <div class="rounded-lg border border-slate-200 p-4"><p class="lbl text-slate-500 mb-2">After</p>
+      <div class="grid grid-cols-2 gap-2 h-56">
+        <div class="deep p-2 lbl rounded col-span-2">Source/: compiled modules only</div>
+        <div class="border-2 seam border-slate-400 p-2 lbl text-slate-500 col-span-2">Legacy/ (reference): Veil editor, Veil physics; EditorGizmo + EditorPicking kept as seed</div>
+      </div>
+    </div>
+  </div>
+  <p><strong>Problem.</strong> Two folders look like engine modules but compile only against Veil.</p>
+  <p><strong>Solution.</strong> Park them as reference outside <code>Source/</code>; restart Physics on Jolt.</p>
+  <ul class="list-disc pl-6 text-sm">
+    <li>Source/ holds only modules</li>
+    <li>Docs sync skips dead code</li>
+  </ul>
+</article>
+
+</section>
+
+<section id="top-recommendation" class="rounded-xl deep p-8 space-y-3">
+  <p class="lbl text-slate-300">Top recommendation</p>
+  <h2 class="font-serif text-2xl"><a href="#c1" class="underline">1. The platform seam</a></h2>
+  <p class="text-slate-200">It turns the headless rule into something the code can honour, and candidates 2, 4 and 5 all need it as their adapter or test double.</p>
+</section>
+
+</main>
+</body>
+</html>

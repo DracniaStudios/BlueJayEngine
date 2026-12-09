@@ -1,24 +1,22 @@
 # Codebase review 2026-12-09
 
-Reviewed commit: `eff9a83bff5474f56eb4dd9e9a9529046b851988` on `origin/main` ("Rename Engine To PascalCase", 2026-12-06).
+Reviewed commit: `eff9a83bff5474f56eb4dd9e9a9529046b851988` on `origin/main` ("Rename Engine To PascalCase", 2026-12-06). Review by reading only; nothing was built.
 
-## Result: no reports this week
-
-Neither review skill could be loaded, so this folder holds no `code-quality.md`, `architecture.md` or `architecture.html`. The routine forbids imitating a skill by other means, so no substitute review was written.
-
-| Skill | Status | Reason |
+| Report | Skill | Status |
 |---|---|---|
-| `thermo-nuclear-code-quality-review` | Failed to load | The skill sets `disable-model-invocation`, so the agent cannot invoke it. The slash command at the top of the scheduled prompt did not trigger it either. |
-| `improve-codebase-architecture` | Failed to load | Same cause: `disable-model-invocation` is set, and the slash command in the scheduled prompt was not expanded. |
+| [code-quality.md](code-quality.md) | `thermo-nuclear-code-quality-review` | Ran |
+| [architecture.html](architecture.html), [architecture.md](architecture.md) | `improve-codebase-architecture` | Ran, unattended: all six candidates written up, no grilling |
 
-## Top findings
+The skill's sub-agent exploration step was done inline: the in-scope code is about 6,500 lines, and all of it was read directly.
 
-None. Both skills failed, so there are no findings to rank.
+## Top five findings
+
+1. **The build compiles every Runtime module but declares only Core.** `CMakeLists.txt:96-103` globs all of `Source/Runtime` into the library, while `CMakeLists.txt:42` lists only Core for install and header tests. Application, Rendering and InputSystem ship uninstalled and unchecked, and Physics will be compiled the day it gains a `.cpp`.
+2. **`BLUEJAY_HEADLESS` has no code behind it.** No file reads the macro; `Application.cpp:18-20`, `Window.cpp:10` and `InputSystem.cpp:56,124` all require SDL video and keyboard. The fix is a platform seam with an SDL adapter and a null adapter (architecture candidate 1, the top recommendation).
+3. **Two math vocabularies with the same global names.** `Core.h:9-45` and raylib via `Physics.h:9-10,16-201` both define `Vector2`/`Vector3`, and handedness is stated differently in `Core.h:81` and `Physics.h:226-227`. That is the Roadmap's coordinate contract being decided twice by accident (architecture candidate 3).
+4. **The engine's InputSystem ships Project Veil's actions.** `InputSystem.h:35-68` hard-codes Artifact, Flashlight and Item actions, and the example has to repurpose them (`examples/SimpleRenderer/main.cpp:31-39`). "Down" reads live SDL state while "Pressed" reads the frame snapshot (`InputSystem.cpp:53-58,111-151`) (architecture candidate 2).
+5. **The frame loop contradicts its interface.** `Application.h:32` documents FixedUpdate, then Update; `Application.cpp:59-69` runs Update, then FixedUpdate. Nothing can test it because `Run` creates its own clock and window (architecture candidate 4).
 
 ## Changes since last week
 
-This is the first folder under `Reviews/`, so there is no previous week to compare against.
-
-## Fix
-
-Remove `disable-model-invocation` from both skills' frontmatter (or re-upload them without it). Alternatively, run `/thermo-nuclear-code-quality-review` and `/improve-codebase-architecture` by hand in a session, where the slash commands load normally.
+There is no earlier week's folder. An earlier run today wrote only this README, recording that neither skill could be loaded; both loaded on this run, so this version replaces it. `origin/main` is unchanged since that run (`eff9a83`).

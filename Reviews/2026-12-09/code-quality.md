@@ -1,0 +1,96 @@
+# Thermo-nuclear code quality review, 2026-12-09
+
+Reviewed: `origin/main` at `eff9a83` ("Rename Engine To PascalCase", 2026-12-06). Scope: `Source/Runtime`, `Source/Editor`, `Source/Tests` and top-level `Source/` files, plus the root `CMakeLists.txt` where it decides what compiles. `Source/ThirdParty`, `*.backup` and `.gitkeep` were skipped. Nothing was built; every claim below comes from reading the code.
+
+Verdict: **not approved.** The compiled part of the engine is small (about 1,500 lines) and mostly readable, but it sits on two unresolved structural problems: the build compiles more than it declares, and the engine still carries two incompatible math vocabularies and a game's input actions. No file is over 1,000 lines; size is not the issue here.
+
+## 1. Structural regressions
+
+### 1.1 The build compiles every module while claiming to compile only Core
+
+`CMakeLists.txt:42` sets `BLUEJAY_MODULES Core` and the comment at `CMakeLists.txt:37-40` says only listed modules are part of the library. But `CMakeLists.txt:96-103` globs every `.cpp` under `Source/Runtime` into `bluejay_engine`, so Application, Rendering and InputSystem (all SDL- and Tracy-dependent) are compiled in. `BLUEJAY_MODULES` only gates install (`CMakeLists.txt:156`) and the header tests (`Source/Tests/CMakeLists.txt:15,28`). The result is two sources of truth: the shipped library links code whose headers are never installed and never pass the public-header rule, and the one example (`examples/SimpleRenderer/main.cpp:15-18`) includes exactly those uninstalled headers.
+
+Fix: pick one list. Glob per module from `BLUEJAY_MODULES` (`file(GLOB_RECURSE ... ${BLUEJAY_RUNTIME_DIR}/${_module}/*.cpp)` inside the existing loop) and add Application, Rendering and InputSystem to the list once they pass `CheckPublicHeaders`. Then install, header tests and compilation all read the same variable, and Physics cannot slip in by gaining a `.cpp`.
+
+### 1.2 `BLUEJAY_HEADLESS` is a flag with no code behind it
+
+`CMakeLists.txt:24-26,125-126` defines `BLUEJAY_HEADLESS`, and the project rule is that every system updates with rendering off. No file under `Source/` reads the macro. `Application.cpp:18-20` fails the run if a window cannot be created, `Window.cpp:10` initialises SDL video unconditionally, and `InputSystem.cpp:56,124` polls the SDL keyboard every frame. A headless build today compiles the same SDL code and cannot run.
+
+Fix: this needs a seam, not `#ifdef`s scattered through `Run`. See architecture candidate 1 (a platform module with an SDL adapter and a null adapter). Until then, the option's help text overstates what the build does.
+
+### 1.3 Two math vocabularies in the same global namespace
+
+`Core/Core.h:9-45` defines global `Vector2`, `Vector3` and `Matrix4x4`. `Physics/Physics.h:9-10` includes `raylib.h`/`raymath.h`, which also define global `Vector2` and `Vector3`, and then re-implements 180 lines of operators for them (`Physics.h:16-201`). The first translation unit that includes both will fail with a redefinition. The conventions also disagree: `Core.h:81` says right-handed with the camera looking down -Z, while `Physics.h:226-227` says Z+ is forward and X- is right. That is the Roadmap's coordinate contract being decided twice, by accident, in two headers.
+
+Fix (code judo): one `BlueJay::Math` header owns the vector and matrix types and the handedness rule; Physics is ported to it when it enters the build, and `Physics.h:16-201` is deleted rather than reconciled. Record the coordinate convention as a dated Roadmap decision before Physics or the GPU renderer starts depending on it.
+
+## 2. Missed simplifications
+
+### 2.1 The engine's input module owns a game's verbs
+
+`InputSystem.h:35-68` hard-codes Project Veil's actions (`ACTION_USE_ARTIFACT`, `ACTION_USE_FLASHLIGHT`, `ACTION_USE_ITEM2`), and `InputSystem.cpp:216-254` binds them by default. The only consumer already shows the cost: `examples/SimpleRenderer/main.cpp:31-39` repurposes `ACTION_MOVE_INTERACT` as "toggle spin" and `ACTION_UI_PAUSE` as "quit". The default table also double-binds the gamepad Back button to Artifact and UI Back (`InputSystem.cpp:233,251`).
+
+Fix: the engine keeps the mechanism (bindings, device snapshot, rebinding, load/save) and the game registers its actions. Delete the enum; `CreateAction` becomes the only way an action exists. This removes a whole category of engine edits whenever a game adds a verb.
+
+### 2.2 Duplicate primitive tables and a sign bug in Core
+
+`Core.h:146-200` writes the cube and pyramid vertex and index tables twice each; the colourless overloads should call the parameterised ones with their default colours. `Core.h:135-142` subtracts `unsigned int` channels, so any negative result wraps and then clamps to 255 instead of 0 (black minus white gives white). The clamp lambda is also copied between the two operators (`Core.h:128-132,136-140`). Use a signed intermediate and one `ClampChannel` helper, or drop `Color4` arithmetic until something calls it.
+
+## 3. Branching and state complexity
+
+### 3.1 InputSystem answers "is it down" from live state and "was it pressed" from a snapshot
+
+`IsActionDown` (`InputSystem.cpp:173-177`) calls `KeyDown`, which reads `SDL_GetKeyboardState` live (`InputSystem.cpp:53-58`). `IsActionPressed`/`IsActionReleased` read the per-frame snapshot built in `Update` (`InputSystem.cpp:111-151`). `heldKeys` is rebuilt every frame (`InputSystem.cpp:122-127`) and nothing in the action path reads it. Within one frame, `Down` can therefore disagree with `Pressed`, and a FixedUpdate running several times per frame sees keyboard state change between ticks.
+
+Rebinding is also split across two functions with different rules: keyboard rebinds complete in `ProcessEvent` (`InputSystem.cpp:81-90`), gamepad rebinds in `Update` (`InputSystem.cpp:147-150`). Fix: make `Update` the only place that reads devices and finishes a rebind, and have every query read the snapshot. The trigger names `"lefttrigger"`/`"righttrigger"` are also spelled in two places (`InputSystem.cpp:270-271,325-326`); one name table serves both save and load.
+
+### 3.2 The frame loop contradicts its own contract
+
+`Application.h:32` says each frame runs FixedUpdate, then Update, then Render. `Application.cpp:59-69` runs Update first, then FixedUpdate. Either order is defensible, but the header is the interface a game is written against, and the fixed-tick seam is one of the Roadmap's contracts. Decide the order, fix the other side, and pin it with a test that drives `Run` with a fake clock (only possible after 1.2 is addressed).
+
+### 3.3 Editor modes are separate flags dispatched by early returns
+
+`WorldEditor.h:110,114` holds `placementMode` and `targetPickStationId` as independent state, and `EditorViewport.cpp:57-83` decides which one owns the mouse by order of `if`/`return`. Twelve panel booleans (`WorldEditor.h:69-82`) are each toggled in two places (`EditorViewport.cpp:146-155` and checkboxes at `WorldEditor.cpp:335-344`) and drawn by a third list (`WorldEditor.cpp:316-325`). A `ViewportTool` enum and a panel table (name, hotkey, flag, draw function) would collapse all three lists into one.
+
+## 4. Boundary and type-contract problems
+
+### 4.1 The namespace rule landed, but most of Runtime is still global
+
+The PascalCase rename (`dc25b8b`, `eff9a83`) settled on `namespace BlueJay`. Only `BlueJay::Memory`, `BlueJay::Stats` and `VersionString` use it. `Window`, `Renderer`, `Camera`, `Game`, `AppConfig`, `Run`, `Clock`, `FixedTimestep`, `FrameStats`, `Vector3` and `Mesh` are global; input lives in a top-level `InputSystem` namespace containing a class of the same name (`InputSystem.h:26,78`), giving `InputSystem::InputSystem::getInstance()` at every call site (`Application.cpp:24`). Physics uses `Physics3D`/`Physics2D`, the editor uses `Editor`. `Window.h:13-16` puts `SCREEN_WIDTH`/`SCREEN_HEIGHT` in an anonymous namespace in a header, so every including TU gets its own copy. Move everything under `BlueJay::` while the code is small; this is a mechanical `safe-refactor` job.
+
+### 4.2 Int action ids and a public action table
+
+Every query takes `int action` (`InputSystem.h:128-137`) although `ActionType` exists, and `inputActions` is a public `std::vector` (`InputSystem.h:117`), so callers can bypass `CreateAction` and its duplicate checks. Make the table private and the id a distinct type (an enum class or a small handle struct).
+
+### 4.3 Singletons whose lifetime has to be managed by hand
+
+`InputSystem` is a Meyers singleton (`InputSystem.h:113-116`) that holds an `SDL_Gamepad*`, so `Run` must call `Shutdown` before `~Window` calls `SDL_Quit` (`Application.cpp:89-90`, and the warning at `InputSystem.h:119`). Ownership by `Run` (a local, like `Window`) would make destruction order automatic and let tests create more than one.
+
+### 4.4 Physics headers break the include rules they will soon be checked against
+
+`PhysicsWorld.h:11` includes `<Physics.h>` and `Physics.h:13` includes `<Collider.h>`, neither with the module prefix that `Source/Runtime` as include root requires; `Collider.h` is not in the repository. `Physics.h:9-11` puts raylib and nlohmann in a public header, which `cmake/CheckPublicHeaders.cmake` forbids. The include guard's `#endif` at `Physics.h:482` sits before the namespace's closing brace at `Physics.h:483`. `Transform3D::getTop` returns `y - h/2` (`Physics.h:215`) while `up` is `+Y` (`Physics.h:234`), a 2D y-down convention left in a 3D type. None of this compiles today, but it is the state the Physics module will enter the build from.
+
+## 5. Renderer and Core details
+
+- `Renderer::Clear` doubles as the frame start because it resets the arena (`Renderer.cpp:35`). Calling `DrawMesh` without `Clear` grows a fixed 1 MiB arena (`Renderer.h:15`) until it throws `std::bad_alloc` (`ArenaAllocator.h:36`). Name the frame start (`BeginFrame`) or make the arena reset explicit.
+- `DrawMesh` transforms each triangle's three vertices to view space again per triangle (`Renderer.cpp:66-68`), although every vertex was already transformed once to clip space (`Renderer.cpp:50-54`). Transform to view space once per vertex into the same arena block.
+- `ClipNear` names its inside flags `currentInverse`/`nextInverse` (`Renderer.cpp:22`); they mean "inside the near plane".
+- `Renderer.h:35` is `#endif RENDERER_H` (extra tokens; a warning on MSVC and GCC). The class body is still indented as if inside a removed namespace (`Renderer.h:8-33`).
+- The framebuffer size lives in a header constant read by both `Run` (`Application.cpp:30`) and `Window` (`Window.cpp:20,26,32,52`). The window should present whatever size the renderer reports.
+- `PoolAllocator`'s destructor does not destroy live objects (`PoolAllocator.h:51-56`), and a throwing constructor in `construct` loses the slot (`PoolAllocator.h:76-80`). Document the first; push the node back on throw for the second.
+
+## 6. Editor (`Source/Editor`, not compiled)
+
+The whole folder is Project Veil's raylib editor. `WorldEditor.h:5-7` includes `SceneManager.h`, `Player.h` and `helpers.h`, and the panels inspect `Player`, `Stalker`, `MiniGame` and Veil assets. There is no CMake target for it. Within it, the switch on object kind is written three times (copy at `EditorViewport.cpp:372-389`, inspect at `ObjectBrowser.cpp:478-483`, spawn at `PlacementPanel.cpp:264-303`), which is a missing virtual or visitor on the object type, the staging-size fix-up is written twice (`EditorViewport.cpp:242-244,590-592`), `getActiveTexture`/`getActiveModel`/`getActiveAsset` are identical apart from the index (`WorldEditor.cpp:434-453`), and the undo history erases from the front of a vector (`EditorViewport.cpp:483`). `EditorGizmo` (`EditorGizmo.h:54-121`) is the one piece with a clean, engine-shaped interface.
+
+Recommendation: do not polish this code in place. Either move it out of `Source/` like the other Veil leftovers (`*.backup`) or keep only `EditorGizmo` and `EditorPicking` as the seed of a BlueJay editor.
+
+## 7. Build-file hygiene
+
+- `CMakeLists.txt:10` sets `PRODUCTION_BUILD` with `FORCE`, so a user cannot turn it on from the command line or a preset.
+- `CMakeLists.txt:70-71` sets an unused `RUNTIME` variable twice with a malformed generator expression; delete it or replace it with `CMAKE_MSVC_RUNTIME_LIBRARY`.
+- `CMakeLists.txt:22` defaults `BLUEJAY_BUILD_EXAMPLES` to `ON`, which contradicts both the comment at `CMakeLists.txt:18-19` ("adds ONLY the library") and the one at `CMakeLists.txt:191` ("opt-in"). Default it to `${PROJECT_IS_TOP_LEVEL}`.
+
+## Outside scope, noted once
+
+`examples/SimpleRenderer/SpinningShapes.cpp:77` spins the pyramid with the raw `angle_` instead of the interpolated `angle`, so it steps at the fixed rate while the cube is smooth.
