@@ -37,8 +37,7 @@ bool Window::Init() {
 	return true;
 }
 
-bool Window::InitRenderer() 
-{
+bool Window::InitRenderer() {
 	sdlWindow = SDL_CreateWindow(title.c_str(), SCREEN_WIDTH * 2, SCREEN_HEIGHT * 2, SDL_WINDOW_RESIZABLE);
 
 	if (!sdlWindow) {
@@ -59,7 +58,6 @@ bool Window::InitRenderer()
 		return false;
 	}
 
-	// SDL_SetRenderLogicalPresentation(sdlRenderer, SCREEN_WIDTH, SCREEN_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 	return true;
 }
 
@@ -102,7 +100,6 @@ void Window::UseBenchmarkPresentMode() {
 void Window::Present(const uint32_t* pixels, uint64_t frameIndex) {
 	SDL_GPUCommandBuffer* cmdBuffer = SDL_AcquireGPUCommandBuffer(device);
 	
-	// Profiler Scope
 	{
 		BLUEJAY_GPU_SCOPE(cmdBuffer, "Frame");
 #if BLUEJAY_GPU_DEBUG
@@ -110,17 +107,14 @@ void Window::Present(const uint32_t* pixels, uint64_t frameIndex) {
 		char label[32];
 		std::snprintf(label, sizeof label, "Frame %llu", (unsigned long long)frameIndex);
 
-		//Match the Frame Column
+		// Match the frame column
 		SDL_InsertGPUDebugLabel(cmdBuffer, label);
 
 #else
 		(void)frameIndex;
 #endif
 
-		BlueJay::GPU::CreateTexture(device, info, "Fail");
-
 		{
-			// the map / memcpy / unmap and copy pass from Step 4, unchanged
 			BLUEJAY_GPU_SCOPE(cmdBuffer, "Upload CPU Framebuffer");
 			// Copy the CPU framebuffer to the GPU transfer buffer, then unmap it.
 			void* dst = SDL_MapGPUTransferBuffer(device, upload, /*cycle*/ true);
@@ -137,7 +131,6 @@ void Window::Present(const uint32_t* pixels, uint64_t frameIndex) {
 		}
 
 		{
-			// the swapchain acquire and blit from Step 4, unchanged
 			BLUEJAY_GPU_SCOPE(cmdBuffer, "Blit To Swapchain");
 
 			SDL_GPUTexture* swap = nullptr;
@@ -156,7 +149,6 @@ void Window::Present(const uint32_t* pixels, uint64_t frameIndex) {
 	}
 
 	SDL_SubmitGPUCommandBuffer(cmdBuffer);
-
 }
 
 void Window::SetTitle(const char* text) {
@@ -182,10 +174,9 @@ void Window::Shutdown() {
 		if (frameBuffer) { SDL_ReleaseGPUTexture(device, frameBuffer); frameBuffer = nullptr; }
 		if (sdlWindow) { SDL_ReleaseWindowFromGPUDevice(device, sdlWindow); }
 
+		SDL_DestroyGPUDevice(device);
+		device = nullptr;
 	}
-	
-	SDL_DestroyGPUDevice(device);
-	device = nullptr;
 
 	if (sdlWindow) { SDL_DestroyWindow(sdlWindow); sdlWindow = nullptr; }
 	SDL_Quit();

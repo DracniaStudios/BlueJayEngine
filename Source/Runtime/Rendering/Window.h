@@ -38,7 +38,7 @@ public:
 	void SetTitle(const char* text);
 	void SetMouseCaptured(bool captured);
 
-	void UseBenchmarkPresentMode(); // Use SDL_RENDER_PRESENTVSYNC to limit framerate to monitor refresh rate. This is the default.
+	void UseBenchmarkPresentMode(); // immediate, else mailbox, else the default vsync
 	const char* PresentModeName() const { return presentModeName; }
 
 	const char* DriverName() const;
@@ -47,7 +47,7 @@ private:
 	SDL_Window* sdlWindow = nullptr;
 	SDL_GPUDevice* device = nullptr;
 	SDL_GPUTexture* frameBuffer = nullptr; // GPU texture for the framebuffer (Copy of CPU pixels)
-	SDL_GPUTransferBuffer* upload = nullptr; // GPU transfer buffer for uploading CPU pixels to GPU texture 
+	SDL_GPUTransferBuffer* upload = nullptr; // GPU transfer buffer for uploading CPU pixels to GPU texture
 	const char* presentModeName = "vsync";
 	bool initialized = false;
 };

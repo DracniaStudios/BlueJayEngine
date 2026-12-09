@@ -37,8 +37,7 @@ bool FrameStats::AppendCSV(const std::string& path, const std::string& runName, 
 
 	// CSV column order
 	if (isNew) {
-		out << 
-			"run,frames,avg_ms,low1_ms,low01_ms,avg_fps,low1_fps,low01_fps,"
+		out << "run,frames,avg_ms,low1_ms,low01_ms,avg_fps,low1_fps,low01_fps,"
 			"over_16_67,over_33_3,shader_compiles,buffer_reallocs,"
 			"build,commit,driver,resolution,present_mode\n";
 	}
@@ -78,10 +77,6 @@ bool FrameStats::Record(double frameMs, uint64_t frameIndex, double elapsedSecon
 }
 
 void FrameStats::BeginMeasure() {
-	
-	compilesAtStart = BlueJay::Stats::shaderCompiles.load();
-	reallocsAtStart = BlueJay::Stats::bufferReallocs.load();
-	
 	Reset();
 
 	BlueJay::Stats::shaderCompiles.store(0, std::memory_order_relaxed);

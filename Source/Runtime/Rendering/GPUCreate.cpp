@@ -34,14 +34,13 @@ namespace BlueJay::GPU {
 		return SDL_CreateGPUShader(device, &named);
 	}
 
-
-	SDL_GPUGraphicsPipeline* CreateGraphicsPipeline(SDL_GPUDevice* device, SDL_GPUGraphicsPipelineCreateInfo info,const char* name) {
+	SDL_GPUGraphicsPipeline* CreateGraphicsPipeline(SDL_GPUDevice* device, SDL_GPUGraphicsPipelineCreateInfo info, const char* name) {
 		BlueJay::Stats::shaderCompiles.fetch_add(1, std::memory_order_relaxed);
 
 		const NamedProps props(info.props, SDL_PROP_GPU_GRAPHICSPIPELINE_CREATE_NAME_STRING, name);
 		SDL_GPUGraphicsPipelineCreateInfo named = info;
 		named.props = props.id;
-		
+
 		return SDL_CreateGPUGraphicsPipeline(device, &named);
 	}
 
@@ -54,8 +53,7 @@ namespace BlueJay::GPU {
 		return SDL_CreateGPUComputePipeline(device, &named);
 	}
 
-
-	SDL_GPUBuffer* CreateBuffer(SDL_GPUDevice* device, SDL_GPUBufferCreateInfo info,const char* name) {
+	SDL_GPUBuffer* CreateBuffer(SDL_GPUDevice* device, SDL_GPUBufferCreateInfo info, const char* name) {
 
 		BlueJay::Stats::bufferReallocs.fetch_add(1, std::memory_order_relaxed);
 
@@ -65,7 +63,7 @@ namespace BlueJay::GPU {
 		return SDL_CreateGPUBuffer(device, &named);
 	}
 
-	SDL_GPUTexture* CreateTexture(SDL_GPUDevice* device, SDL_GPUTextureCreateInfo info,const char* name) {
+	SDL_GPUTexture* CreateTexture(SDL_GPUDevice* device, SDL_GPUTextureCreateInfo info, const char* name) {
 
 		const NamedProps props(info.props, SDL_PROP_GPU_TEXTURE_CREATE_NAME_STRING, name);
 		SDL_GPUTextureCreateInfo named = info;
@@ -80,7 +78,6 @@ namespace BlueJay::GPU {
 		named.props = props.id;
 
 		return SDL_CreateGPUTransferBuffer(device, &named);
-
 	}
 
 }

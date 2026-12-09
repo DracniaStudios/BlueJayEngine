@@ -26,30 +26,30 @@
                 "strategy": "external"
             },
             "cacheVariables": {
-              "CMAKE_BUILD_TYPE": "Debug",
-              "BLUEJAY_GPU_DEBUG":  "ON",
-              "BLUEJAY_BUILD_TESTS":  "ON"
+                "CMAKE_BUILD_TYPE": "Debug",
+                "BLUEJAY_GPU_DEBUG": "ON",
+                "BLUEJAY_BUILD_TESTS": "ON"
             }
         },
         {
             "name": "x64-release",
             "displayName": "x64 Release",
             "inherits": "x64-debug",
-          "cacheVariables": {
-            "CMAKE_BUILD_TYPE": "Release",
-            "BLUEJAY_GPU_DEBUG": "OFF"
-          }
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "BLUEJAY_GPU_DEBUG": "OFF"
+            }
         },
         {
             "name": "x64-profile",
             "displayName": "x64 Profile (Tracy)",
             "description": "Optimized build with debug info and Tracy instrumentation, for frame-time measurements.",
             "inherits": "x64-debug",
-          "cacheVariables": {
-            "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-            "BLUEJAY_ENABLE_PROFILING": "ON",
-            "BLUEJAY_GPU_DEBUG": "OFF"
-          }
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+                "BLUEJAY_ENABLE_PROFILING": "ON",
+                "BLUEJAY_GPU_DEBUG": "OFF"
+            }
         },
         {
             "name": "x86-debug",
@@ -59,20 +59,19 @@
                 "value": "x86",
                 "strategy": "external"
             },
-          "cacheVariables": {
-            "CMAKE_BUILD_TYPE": "Debug",
-
-            "BLUEJAY_GPU_DEBUG": "ON"
-          }
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "BLUEJAY_GPU_DEBUG": "ON"
+            }
         },
         {
             "name": "x86-release",
             "displayName": "x86 Release",
             "inherits": "x86-debug",
-          "cacheVariables": {
-            "CMAKE_BUILD_TYPE": "Release",
-            "BLUEJAY_GPU_DEBUG": "OFF"
-          }
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "BLUEJAY_GPU_DEBUG": "OFF"
+            }
         },
         {
             "name": "linux-debug",
@@ -80,11 +79,10 @@
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/out/build/${presetName}",
             "installDir": "${sourceDir}/out/install/${presetName}",
-          "cacheVariables": {
-            "CMAKE_BUILD_TYPE": "Debug",
-
-            "BLUEJAY_GPU_DEBUG": "ON"
-          },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "BLUEJAY_GPU_DEBUG": "ON"
+            },
             "condition": {
                 "type": "equals",
                 "lhs": "${hostSystemName}",
@@ -102,11 +100,10 @@
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/out/build/${presetName}",
             "installDir": "${sourceDir}/out/install/${presetName}",
-          "cacheVariables": {
-            "CMAKE_BUILD_TYPE": "Debug",
-
-            "BLUEJAY_GPU_DEBUG": "ON"
-          },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "BLUEJAY_GPU_DEBUG": "ON"
+            },
             "condition": {
                 "type": "equals",
                 "lhs": "${hostSystemName}",

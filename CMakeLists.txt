@@ -47,14 +47,14 @@ set(BLUEJAY_MODULES Core)
 # ---------------------------------------------------------------------------
 set(BLUEJAY_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
-# Get Github Commit Version
+# Git commit hash, recorded in the stats CSV
 execute_process(COMMAND git rev-parse --short HEAD
-    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    OUTPUT_VARIABLE BLUEJAY_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE
-ERROR_QUIET)
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  OUTPUT_VARIABLE BLUEJAY_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE
+  ERROR_QUIET)
 
 if (NOT BLUEJAY_GIT_COMMIT)
-    set(BLUEJAY_GIT_COMMIT "Unknown")
+  set(BLUEJAY_GIT_COMMIT "Unknown")
 endif()
 
 configure_file(

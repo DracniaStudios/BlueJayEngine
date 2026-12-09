@@ -45,14 +45,8 @@ int Run(const AppConfig& config, Game& game) {
 	uint64_t frameIndex = 0;
 	bool measuring = false;  // false during warmup
 
-	if (!measuring && elapsed > config.warmupSeconds) {
-		stats.BeginMeasure();
-		measuring = true;
-	}
-
 	while (running) {
 	
-		const auto frameStart = std::chrono::steady_clock::now();
 		{
 			ZoneScopedN("Tracy");
 			TracyMessageL("Frame Start");
@@ -119,8 +113,6 @@ int Run(const AppConfig& config, Game& game) {
 		if (config.benchmarkSeconds > 0.0f && elapsed >= config.warmupSeconds + config.benchmarkSeconds) {
 			running = false;
 		}
-
-
 	}
 
 	const RunInfo info{
