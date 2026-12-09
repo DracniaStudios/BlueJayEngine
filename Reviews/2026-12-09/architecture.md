@@ -1,8 +1,8 @@
 # Architecture review, 2026-12-09
 
-Reviewed: `origin/main` at `eff9a83`. Skill: `improve-codebase-architecture`, run unattended, so every deepening candidate is written up and none has been grilled. The visual version of the same candidates is `architecture.html` in this folder.
+Reviewed: `origin/main` at `eff9a83`. Skill: `improve-codebase-architecture`, run unattended, so every deepening candidate is written up and none has been grilled. The skill's sub-agent exploration was done inline; the in-scope code is about 6,500 lines and was read directly. The visual version of the same candidates is `architecture.html` in this folder.
 
-Scope came from the commit history since 2026-11-20. The hot spots are `Rendering/Renderer.cpp` (6 commits), `Application/*`, `Rendering/Camera.h`, `Core/Core.h` and `Core/Clock.h` (3-4 each), with `InputSystem` and `Window` close behind. `Source/Editor` and `Source/Runtime/Physics` have not changed since the restore commit, so they get one candidate between them. The repo has no `CONTEXT.md` and no ADRs; the domain terms below come from the Roadmap and the code ("fixed tick", "framebuffer", "action", "binding").
+Scope came from the commit history since 2026-11-20. The hot spots are `Rendering/Renderer.cpp` (6 commits), `Application/*` and `Rendering/Camera.h` (4 each), `Rendering/Renderer.h`, `Core/Core.h` and `Core/Clock.h` (3 each), with `Window` and `BindingHotkeys` close behind. `Source/Editor` and `Source/Runtime/Physics` have not changed since the restore commit, so they get one candidate between them. The repo has no `CONTEXT.md` and no ADRs; the domain terms below come from the Roadmap and the code ("fixed tick", "framebuffer", "action", "binding").
 
 Vocabulary is from the `codebase-design` skill: module, interface, implementation, depth, seam, adapter, leverage, locality.
 
@@ -10,7 +10,7 @@ Vocabulary is from the `codebase-design` skill: module, interface, implementatio
 
 **Strength:** Strong. **Dependency category:** ports & adapters.
 
-**Files:** `Source/Runtime/Application/Application.cpp`, `Source/Runtime/Rendering/Window.{h,cpp}`, `Source/Runtime/InputSystem/InputSystem.cpp`, `Source/Runtime/InputSystem/BindingHotkeys.cpp`, `CMakeLists.txt:24-26,125-126`.
+**Files:** `Source/Runtime/Application/Application.cpp`, `Source/Runtime/Rendering/Window.{h,cpp}`, `Source/Runtime/InputSystem/InputSystem.cpp`, `Source/Runtime/InputSystem/BindingHotkeys.cpp`, `CMakeLists.txt:24-26,125-127`.
 
 **Problem.** SDL is reached from four modules: `Window` (video, renderer, texture), `InputSystem` (keyboard state, gamepad, scancode names), `BindingHotkeys` (event types, scancodes) and `Run` (the event pump, `SDL_Log`). `BLUEJAY_HEADLESS` exists but has no seam to switch, so a headless build cannot run, and nothing in the frame loop can be tested without a display.
 
@@ -30,11 +30,11 @@ Vocabulary is from the `codebase-design` skill: module, interface, implementatio
 
 **Strength:** Strong. **Dependency category:** in-process (device reading moves behind candidate 1's adapter).
 
-**Files:** `Source/Runtime/InputSystem/InputSystem.{h,cpp}`, `Source/Runtime/InputSystem/BindingHotkeys.{h,cpp}`, `Source/Runtime/Rendering/CameraController.cpp`, `examples/SimpleRenderer/main.cpp`.
+**Files:** `Source/Runtime/InputSystem/InputSystem.{h,cpp}`, `Source/Runtime/InputSystem/BindingHotkeys.{h,cpp}`, `Source/Runtime/Rendering/CameraController.{h,cpp}`, `Source/Runtime/Rendering/Window.h`, `examples/SimpleRenderer/main.cpp`.
 
-**Problem.** The interface is wide and leaks: a public action vector (`InputSystem.h:117`), int ids, a Veil-specific action enum (`InputSystem.h:35-68`), raw key and button lists, rebinding state, name lookups and a singleton with a manual `Init`/`Shutdown` order. The implementation is shallow by comparison and splits one concept across two paths: live keyboard polling for "down", a frame snapshot for "pressed" (`InputSystem.cpp:53-58,111-151`).
+**Problem.** The interface is wide and leaks: a public action vector (`InputSystem.h:117`), int ids, a Veil-specific action enum (`InputSystem.h:35-68`), raw key and button lists, rebinding state, name lookups and a singleton with a manual `Init`/`Shutdown` order. The implementation is shallow by comparison and splits one concept across two paths: live keyboard polling for "down", a frame snapshot for "pressed" (`InputSystem.cpp:53-58,111-151`). The leak also runs across modules: `CameraController` in Rendering reads InputSystem's game actions (`CameraController.cpp:19-21`), and `BindingHotkeys` in InputSystem writes into `Window` (`BindingHotkeys.cpp:4,19,31`), so Rendering and InputSystem depend on each other.
 
-**Solution.** The game registers its actions (name plus default bindings) and gets handles back. The module answers Down, Pressed and Released per handle from one frame snapshot, and owns rebinding and load/save. It is fed device state by the platform adapter and owned by `Run` (or the game), not a singleton.
+**Solution.** The game registers its actions (name plus default bindings) and gets handles back. The module answers Down, Pressed and Released per handle from one frame snapshot, and owns rebinding and load/save. It is fed device state by the platform adapter and owned by `Run` (or the game), not a singleton. `CameraController` takes a per-frame intent (move, look, sprint) instead of the module, and `BindingHotkeys` reports rebind start and end so `Run` sets the window title.
 
 **Wins.**
 - Interface shrinks to register, query, rebind, persist.
@@ -42,8 +42,9 @@ Vocabulary is from the `codebase-design` skill: module, interface, implementatio
 - Tests feed snapshots, no SDL.
 - One frame snapshot for every query.
 - Locality: rebinding in one path.
+- Rendering and InputSystem stop depending on each other.
 
-**Before:** Game and `CameraController` → `InputSystem::getInstance()` (public table, enum, SDL calls inside).
+**Before:** Game and `CameraController` → `InputSystem::getInstance()` (public table, enum, SDL calls inside); `BindingHotkeys` → `Window`.
 **After:** Game → action map (register / query / rebind / persist) ← snapshot from platform adapter.
 
 ## Candidate 3: One math module that owns the coordinate contract
@@ -52,17 +53,17 @@ Vocabulary is from the `codebase-design` skill: module, interface, implementatio
 
 **Files:** `Source/Runtime/Core/Core.h`, `Source/Runtime/Rendering/Camera.h`, `Source/Runtime/Physics/Physics.h`, `Source/Runtime/Physics/PhysicsWorld.h`.
 
-**Problem.** `Core.h` is four modules in one header (vectors and matrices, mesh and triangle types, colour, primitive meshes), all global. `Physics.h` brings raylib's `Vector3` plus 180 lines of its own operators, which collide by name with `Core.h`'s. Handedness is stated twice and differently (`Core.h:81` vs `Physics.h:226-227`); `Camera.h` silently depends on the first. The Roadmap lists coordinates and units among the contracts that leak into data, and right now no module owns that contract.
+**Problem.** `Core.h` is four modules in one header (vectors and matrices, mesh and triangle types, colour, primitive meshes), all global. `Physics.h` brings raylib's `Vector2`/`Vector3`, whose global names collide with `Core.h`'s, plus a block of its own operators for them behind `RAYMATH_DISABLE_CPP_OPERATORS` (`Physics.h:16-201`). Handedness is stated twice and differently (`Core.h:81` vs `Physics.h:226-227`); `Camera.h` silently depends on the first. The Roadmap lists coordinates and units among the contracts that leak into data, and right now no module owns that contract.
 
 **Solution.** A `BlueJay::Math` module holds vector, matrix and transform types and states handedness, units and clip-depth range once. Mesh, triangle and primitive builders move to Rendering (or an Assets module); colour gets its own small header. Physics adopts Math when it enters the build, and its raylib operator block is deleted.
 
 **Wins.**
 - Leverage: one vocabulary for every module.
 - Coordinate contract written once.
-- Delete ~180 lines of duplicate operators.
+- Delete the ~185-line operator block.
 - Math tested in isolation.
 
-**Before:** `Core.h` (math + mesh + colour + primitives, global) and `Physics.h` (raylib math + operators), with Camera, Renderer and Physics each picking one.
+**Before:** `Core.h` (math + mesh + colour + primitives, global) and `Physics.h` (raylib math + its own operator block), with Camera, Renderer and Physics each picking one.
 **After:** Math (deep, small interface) ← Camera, Renderer, Physics; Mesh and primitives in Rendering.
 
 ## Candidate 4: A frame-loop module with an injectable clock
@@ -123,4 +124,4 @@ Vocabulary is from the `codebase-design` skill: module, interface, implementatio
 
 ## Top recommendation
 
-Start with **candidate 1, the platform seam.** It is the only one that turns a stated project rule (headless) into something the code can honour, and candidates 2, 4 and 5 each need it: the action map needs a snapshot source, the frame loop needs a fake clock and null presenter to be tested, and the renderer needs a presenter that takes any framebuffer. It is also small today (about 575 lines across the four SDL-touching modules), so it is cheaper now than after the SDL3 GPU work lands.
+Start with **candidate 1, the platform seam.** It is the only one that turns a stated project rule (headless) into something the code can honour, and candidates 2, 4 and 5 each need it: the action map needs a snapshot source, the frame loop needs a fake clock and null presenter to be tested, and the renderer needs a presenter that takes any framebuffer. It is also small today (about 530 lines across the four SDL-touching `.cpp` files), so it is cheaper now than after the SDL3 GPU work lands.
