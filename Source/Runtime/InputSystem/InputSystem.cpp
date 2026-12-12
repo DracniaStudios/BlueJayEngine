@@ -9,9 +9,9 @@
 
 namespace InputSystem {
 
-	static_assert(kMaxKeys >= SDL_SCANCODE_COUNT, "kMaxKeys too small for SDL scancodes");
-	static_assert(kMaxButtons > GAMEPAD_TRIGGER_RIGHT, "kMaxButtons too small for trigger pseudo-buttons");
-	static_assert(kMaxButtons >= SDL_GAMEPAD_BUTTON_COUNT, "kMaxButtons too small for SDL gamepad buttons");
+	static_assert(MAX_KEYS >= SDL_SCANCODE_COUNT, "MAX_KEYS too small for SDL scancodes");
+	static_assert(MAX_BUTTONS > GAMEPAD_TRIGGER_RIGHT, "MAX_BUTTONS too small for trigger pseudo-buttons");
+	static_assert(MAX_BUTTONS >= SDL_GAMEPAD_BUTTON_COUNT, "MAX_BUTTONS too small for SDL gamepad buttons");
 
 	namespace {
 		constexpr float kStickDeadzone = 0.15f;
@@ -51,12 +51,12 @@ namespace InputSystem {
 	}
 
 	bool InputSystem::KeyDown(int key) const {
-		if (key <= KEY_NULL || key >= kMaxKeys) { return false; }
+		if (key <= KEY_NULL || key >= MAX_KEYS) { return false; }
 		return Contains(heldKeys, key);  // frame snapshot, so Down agrees with Pressed
 	}
 
 	bool InputSystem::ButtonDown(int button) const {
-		return button >= 0 && button < kMaxButtons && buttonsDown[size_t(button)];
+		return button >= 0 && button < MAX_BUTTONS && buttonsDown[size_t(button)];
 	}
 
 	void InputSystem::ProcessEvent(const SDL_Event& e) {
@@ -80,19 +80,19 @@ namespace InputSystem {
 				// The press is consumed: it must not also trigger an action.
 				if (key == int(SDL_SCANCODE_ESCAPE)) {
 					rebinding = false;
-				} else if (!rebindGamepad && key > KEY_NULL && key < kMaxKeys) {
+				} else if (!rebindGamepad && key > KEY_NULL && key < MAX_KEYS) {
 					if (auto* input = GetAction(rebindAction)) { input->key = key; }
 					rebinding = false;
 				}
 				break;
 			}
-			if (key > KEY_NULL && key < kMaxKeys) { pendingPressed.push_back(key); }
+			if (key > KEY_NULL && key < MAX_KEYS) { pendingPressed.push_back(key); }
 			break;
 		}
 
 		case SDL_EVENT_KEY_UP: {
 			const int key = int(e.key.scancode);
-			if (key > KEY_NULL && key < kMaxKeys) { pendingReleased.push_back(key); }
+			if (key > KEY_NULL && key < MAX_KEYS) { pendingReleased.push_back(key); }
 			break;
 		}
 
@@ -120,7 +120,7 @@ namespace InputSystem {
 		heldKeys.clear();
 		int count = 0;
 		const bool* state = SDL_GetKeyboardState(&count);
-		for (int key = 1; key < std::min(count, kMaxKeys); ++key) {
+		for (int key = 1; key < std::min(count, MAX_KEYS); ++key) {
 			if (state[key]) { heldKeys.push_back(key); }
 		}
 
@@ -137,7 +137,7 @@ namespace InputSystem {
 
 		pressedButtons.clear();
 		releasedButtons.clear();
-		for (int b = 0; b < kMaxButtons; ++b) {
+		for (int b = 0; b < MAX_BUTTONS; ++b) {
 			if (buttonsDown[size_t(b)] && !buttonsPrev[size_t(b)]) { pressedButtons.push_back(b); }
 			if (!buttonsDown[size_t(b)] && buttonsPrev[size_t(b)]) { releasedButtons.push_back(b); }
 		}
@@ -259,7 +259,7 @@ namespace InputSystem {
 	}
 
 	std::string InputSystem::KeyName(int key) {
-		if (key <= KEY_NULL || key >= kMaxKeys) { return "none"; }
+		if (key <= KEY_NULL || key >= MAX_KEYS) { return "none"; }
 		const char* name = SDL_GetScancodeName(SDL_Scancode(key));
 		return (name && *name) ? name : "none";
 	}
