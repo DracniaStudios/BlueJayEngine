@@ -6,7 +6,7 @@ Pages follow the layout of Unity's Scripting API reference. Each page has a head
 
 Pages for code that is not compiled yet (Physics and Editor) carry a warning at the top. Folders with no classes yet hold a `.gitkeep`, as in `Source/`. Vendored libraries in `Source/ThirdParty` are documented by their own projects; see `Source/ThirdParty/VERSIONS.md`.
 
-For the engine's plans, see [Game Engine Roadmap](Game%20Engine%20Roadmap.md).
+For the engine's plans, see [Game Engine Roadmap](Game%20Engine%20Roadmap.md) and the proposed [BlueJay Netcode Plan](BlueJay%20Netcode%20Plan.md).
 
 ## Runtime
 
