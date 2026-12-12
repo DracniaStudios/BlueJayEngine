@@ -7,6 +7,10 @@ add_executable(bluejay_memory_tests core/MemoryTests.cpp)
 target_link_libraries(bluejay_memory_tests PRIVATE BlueJay::Engine)
 add_test(NAME bluejay.core.memory COMMAND bluejay_memory_tests)
 
+add_executable(bluejay_frame_stats_tests core/FrameStatsTests.cpp)
+target_link_libraries(bluejay_frame_stats_tests PRIVATE BlueJay::Engine)
+add_test(NAME bluejay.core.frame_stats COMMAND bluejay_frame_stats_tests)
+
 # Both rules below cover only the modules in BLUEJAY_MODULES (see the root
 # CMakeLists.txt), i.e. the parts of Source/Runtime that are in the library.
 

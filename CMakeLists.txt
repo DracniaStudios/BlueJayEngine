@@ -18,12 +18,13 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/Archive")  # static libs
 # Defaults are chosen so that importing BlueJay from a game (add_subdirectory
 # or FetchContent) adds ONLY the library: no tests, no install rules.
 # ---------------------------------------------------------------------------
-option(BLUEJAY_BUILD_TESTS "Build the BlueJay tests" OFF)
+option(BLUEJAY_BUILD_TESTS "Build the BlueJay tests" ON)
 option(BLUEJAY_BUILD_EXAMPLES "Build the example programs in examples/" ON)
 option(BLUEJAY_INSTALL "Generate install rules and find_package(BlueJay) files" ${PROJECT_IS_TOP_LEVEL})
 option(BLUEJAY_HEADLESS
   "Build without window/audio/input backends (tests, CI, servers). Every system must update with rendering off."
   OFF)
+option(BLUEJAY_GPU_DEBUG "Enable GPU debug layers (validation, debug markers, etc.)" ON)
 
 include(GNUInstallDirs)
 
@@ -45,6 +46,17 @@ set(BLUEJAY_MODULES Core)
 # Generated version header (lives in the build tree, installed with the rest)
 # ---------------------------------------------------------------------------
 set(BLUEJAY_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+
+# Git commit hash, recorded in the stats CSV
+execute_process(COMMAND git rev-parse --short HEAD
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  OUTPUT_VARIABLE BLUEJAY_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE
+  ERROR_QUIET)
+
+if (NOT BLUEJAY_GIT_COMMIT)
+  set(BLUEJAY_GIT_COMMIT "Unknown")
+endif()
+
 configure_file(
   Source/Version.h.in
   "${BLUEJAY_GENERATED_DIR}/Core/Version.h"
@@ -109,6 +121,7 @@ set_target_properties(bluejay_engine PROPERTIES
   CXX_EXTENSIONS OFF)
 
 target_compile_features(bluejay_engine PUBLIC cxx_std_23)
+target_compile_definitions(bluejay_engine PRIVATE "BLUEJAY_BUILD_CONFIG=\"$<CONFIG>\"")
 
 target_include_directories(bluejay_engine
   PUBLIC
@@ -121,6 +134,10 @@ if(MSVC)
 else()
   target_compile_options(bluejay_engine PRIVATE -Wall -Wextra)
 endif()
+
+# Always defined as 0 or 1; 0 in Release or when the option is off.
+target_compile_definitions(bluejay_engine PUBLIC
+  "BLUEJAY_GPU_DEBUG=$<AND:$<BOOL:${BLUEJAY_GPU_DEBUG}>,$<NOT:$<CONFIG:Release>>>")
 
 if(BLUEJAY_HEADLESS)
   target_compile_definitions(bluejay_engine PUBLIC BLUEJAY_HEADLESS=1)
