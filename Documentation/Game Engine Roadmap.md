@@ -631,7 +631,7 @@ Guidance Inference the report's synthesis
 
 **Build vs buy.** Rent the scheduler (enkiTS, Taskflow or oneTBB), always behind an engine API; marl's archival shows why. Build the API, the ECS scheduling, the command buffers and the validation.
 
-**Lock early.** The job API shape. Also the rule that the audio callback thread is never a job worker and never waits on a counter.
+**Lock early.** The job API shape. Also the rule that the audio callback thread is never a job worker and never waits on a counter. Decided 12 Dec 2026 The engine job API is `BlueJay::Jobs::ParallelFor(count, grain, function)` over half-open ranges, with a one-worker serial mode kept as the reference. The rented scheduler goes behind it in a later P2 task: enkiTS, under a BlueJay API that adds Taskflow-style static graphs and oneTBB-style arenas (see the renderer Step 2 guide).
 
 **Pitfalls.**
 
