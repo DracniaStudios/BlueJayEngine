@@ -39,11 +39,11 @@ int main(int argc, char* argv[]) {
 		Inp::ACTION_UI_PAUSE };
 
 	SpinningShapes game(SCREEN_WIDTH, SCREEN_HEIGHT);
+	bool paced = false;
 	
 	// Command-line arguments
 	for (int i = 1; i < argc; ++i) {
 		const std::string_view arg = argv[i];
-		bool paced = false;
 
 		if (arg == "--flythrough") {
 			// Benchmark: follow the scripted camera path for 30 s, then write frametimes.csv.

@@ -35,9 +35,8 @@ namespace {
 			game.FixedUpdate(fixedStep.StepSeconds());
 			++fixedTicks;
 			if (config.maxFixedTicks > 0 && fixedTicks >= config.maxFixedTicks) { return false; }
-			return true;
 		}
-
+		return true;
 	}
 
 	int RunHeadless(const AppConfig& config, Game& game) {
@@ -162,9 +161,9 @@ int Run(const AppConfig& config, Game& game) {
 
 		{
 			ZoneScopedN("FixedUpdate");
+			game.fixedAlpha = fixedStep.Alpha();
 			if (!StepSimulation(config, game, fixedStep, deltaTime, fixedTicks)) {
 				running = false;
-				game.fixedAlpha = fixedStep.Alpha();
 			}
 		}
 		
