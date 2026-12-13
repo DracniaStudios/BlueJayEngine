@@ -7,8 +7,9 @@
 
 // SDL types stay out of this header; every SDL call lives in Window.cpp.
 struct SDL_Window;
-struct SDL_Renderer;
-struct SDL_Texture;
+struct SDL_GPUDevice;
+struct SDL_GPUTexture;
+struct SDL_GPUTransferBuffer;
 
 namespace {
 	constexpr int SCREEN_WIDTH = 640;
@@ -33,14 +34,21 @@ public:
 	void Shutdown(); // safe to call more than once
 
 	// Shows a SCREEN_WIDTH x SCREEN_HEIGHT ARGB8888 framebuffer.
-	void Present(const uint32_t* pixels);
+	void Present(const uint32_t* pixels, uint64_t frameIndex);
 	void SetTitle(const char* text);
 	void SetMouseCaptured(bool captured);
 
+	void UseBenchmarkPresentMode(); // immediate, else mailbox, else the default vsync
+	const char* PresentModeName() const { return presentModeName; }
+
+	const char* DriverName() const;
+
 private:
 	SDL_Window* sdlWindow = nullptr;
-	SDL_Renderer* sdlRenderer = nullptr;
-	SDL_Texture* sdlTexture = nullptr;
+	SDL_GPUDevice* device = nullptr;
+	SDL_GPUTexture* frameBuffer = nullptr; // GPU texture for the framebuffer (Copy of CPU pixels)
+	SDL_GPUTransferBuffer* upload = nullptr; // GPU transfer buffer for uploading CPU pixels to GPU texture
+	const char* presentModeName = "vsync";
 	bool initialized = false;
 };
 

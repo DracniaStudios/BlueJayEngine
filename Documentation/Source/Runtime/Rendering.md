@@ -1,6 +1,6 @@
 # Rendering
 
-Source: `Source/Runtime/Rendering/` (`Camera.h`, `CameraController.h`, `CameraController.cpp`, `Renderer.h`, `Renderer.cpp`, `Window.h`, `Window.cpp`)
+Source: `Source/Runtime/Rendering/` (`Camera.h`, `CameraController.h`, `CameraController.cpp`, `GPUCreate.h`, `GPUCreate.cpp`, `Renderer.h`, `Renderer.cpp`, `Window.h`, `Window.cpp`)
 
 ## Purpose
 
@@ -48,11 +48,22 @@ Colours are packed with a gamma 2.0 approximation of sRGB.
 
 `SCREEN_WIDTH` (640) and `SCREEN_HEIGHT` (320) are constants in an anonymous namespace in `Window.h`.
 
+### SDL GPU creation wrappers (`GPUCreate.h`)
+
+Instrumentation for the planned GPU renderer: every SDL GPU object is created through these, so it carries a debug name for RenderDoc / Nsight / RGP captures and the `BlueJay::Stats` counters cannot be skipped. The header only forward-declares SDL types. Each wrapper copies the caller's `props` and adds the name; names appear only on a device created with debug mode on.
+
+| Member | Description |
+| --- | --- |
+| `CreateGraphicsPipeline(device, info, name)` | `SDL_CreateGPUGraphicsPipeline` with a name. Bumps `shaderCompiles`. |
+| `CreateBuffer(device, info, name)` | `SDL_CreateGPUBuffer` with a name. Bumps `bufferReallocs`. |
+| `CreateTexture(device, info, name)` | `SDL_CreateGPUTexture` with a name. Not counted, because render targets are recreated on resize. |
+| `class GPUDebugGroup(commandBuffer, name)` | Scope guard around `SDL_PushGPUDebugGroup` / `SDL_PopGPUDebugGroup`, to label a pass in a capture. Not copyable. |
+
 ## Dependencies
 
-- [Core](Core.md): math types, `Mesh`, `Arena`.
+- [Core](Core.md): math types, `Mesh`, `Arena`, `BlueJay::Stats` (`GPUCreate.cpp`).
 - [InputSystem](InputSystem.md): `CameraController` only.
-- ThirdParty: SDL3 (`Window.cpp`), Tracy (zones in `Renderer.cpp` and `Window.cpp`).
+- ThirdParty: SDL3 (`Window.cpp`, `GPUCreate.cpp`), Tracy (zones in `Renderer.cpp` and `Window.cpp`).
 
 ## Known gaps
 
@@ -60,3 +71,4 @@ Colours are packed with a gamma 2.0 approximation of sRGB.
 - `Window.h` declares `SCREEN_WIDTH`/`SCREEN_HEIGHT` in an anonymous namespace inside a header, so every translation unit gets its own copy, and the size cannot change at run time.
 - `DrawMesh` allocates from the 1 MiB arena per mesh per frame and throws `std::bad_alloc` once a frame's vertices exceed it.
 - No textures, per-vertex attributes, far-plane or side clipping (triangles are only clipped to the screen rectangle during fill).
+- Nothing calls the `GPUCreate` wrappers yet: there is no `SDL_GPUDevice`, so they are compiled but not exercised at run time.
