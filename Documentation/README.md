@@ -8,6 +8,8 @@ Pages for code that is not compiled yet (Physics and Editor) carry a warning at 
 
 For the engine's plans, see [Game Engine Roadmap](Game%20Engine%20Roadmap.md), the proposed [BlueJay Netcode Plan](BlueJay%20Netcode%20Plan.md) and the [ECS Hybrid Comparison](ECS%20Hybrid%20Comparison.md) (flecs and EnTT).
 
+To set up each part of the engine (build, window, GPU, input, profiling, tests), start with [Setup](Setup/README.md).
+
 ## Runtime
 
 ### Application
