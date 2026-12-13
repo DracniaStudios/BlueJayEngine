@@ -1,9 +1,11 @@
 #include "Window.h"
 
 #include <SDL3/SDL.h>
-#include <Rendering/GPUCreate.h>
-#include <Rendering/GPUScope.h>
 #include <tracy/Tracy.hpp>
+
+#include <Rendering/GPU/GPUCreate.h>
+#include <Rendering/GPU/GPUScope.h>
+#include <Rendering/Frame/FramePacket.h>
 
 #include <cstring>
 #include <cstdio>
@@ -55,6 +57,11 @@ bool Window::InitRenderer() {
 
 	if (!device || !SDL_ClaimWindowForGPUDevice(device, sdlWindow)) {
 		std::fprintf(stderr, "GPU device creation failed: %s\n", SDL_GetError());
+		return false;
+	}
+
+	if (!SDL_SetGPUAllowedFramesInFlight(device, BlueJay::Render::FramesInFlight)) {
+		std::fprintf(stderr, "Settings frames in flight faliled: %s\n", SDL_GetError());
 		return false;
 	}
 

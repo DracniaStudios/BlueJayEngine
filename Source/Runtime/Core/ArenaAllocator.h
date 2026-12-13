@@ -5,6 +5,8 @@
 #include <memory>
 #include <new>
 #include <stdexcept>
+#include <span>
+#include <type_traits>
 
 namespace BlueJay::Memory {
 
@@ -46,5 +48,16 @@ private:
 	size_t size;
 	size_t offset;
 };
+
+template <class T>
+std::span<T> AllocateArray(Arena& arena, size_t count) {
+	static_assert(std::is_trivially_destructible_v<T>, "Arena memory is reset, never destroyed");
+
+	if (count == 0) { return {}; }
+	T* first = static_cast<T*>(arena.allocate(sizeof(T) * count, alignof(T)));
+	for (size_t i = 0; i < count; i++) { ::new (static_cast<void*>(first + i)) T{}; }
+	return { first, count };
+
+}
 
 }  // namespace BlueJay::Memory

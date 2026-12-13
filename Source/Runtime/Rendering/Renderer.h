@@ -32,4 +32,4 @@
 		BlueJay::Memory::Arena pixelAllocator;
 	};
 
-#endif RENDERER_H
+#endif // RENDERER_H

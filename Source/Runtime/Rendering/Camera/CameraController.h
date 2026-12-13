@@ -2,7 +2,7 @@
 #ifndef CAMERA_CONTROLLER_H
 #define CAMERA_CONTROLLER_H
 
-#include <Rendering/Camera.h>
+#include <Rendering/Camera/Camera.h>
 
 namespace InputSystem { class InputSystem; }
 

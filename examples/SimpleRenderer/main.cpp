@@ -43,13 +43,21 @@ int main(int argc, char* argv[]) {
 	// Command-line arguments
 	for (int i = 1; i < argc; ++i) {
 		const std::string_view arg = argv[i];
+		bool paced = false;
 
 		if (arg == "--flythrough") {
 			// Benchmark: follow the scripted camera path for 30 s, then write frametimes.csv.
 			config.benchmarkSeconds = 30.0f;
 			config.runName = "flythrough";
+
+			config.uncapped = config.benchmarkSeconds > 0.0f && !paced;
+			if (paced && config.runName == "flythrough") { config.runName = "flythrough_paced"; }
+
 			game.EnableFlyThrough();
 		}
+		else if (arg == "--paced" && i + 1 < argc) { paced = true; }
+		else if (arg == "--headless" && i + 1 < argc) { config.headless = true; }
+		else if (arg == "--ticks" && i + 1 < argc) { config.maxFixedTicks = std::stoul(argv[++i]); }
 		else if (arg == "--seconds" && i + 1 < argc) { config.benchmarkSeconds = std::stof(argv[++i]); }
 		else if (arg == "--run" && i + 1 < argc) { config.runName = argv[++i]; }
 		else if (arg == "--csv" && i + 1 < argc) { config.statsFile = argv[++i]; }

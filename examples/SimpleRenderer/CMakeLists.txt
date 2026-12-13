@@ -1,8 +1,9 @@
 # SimpleRenderer - a small software 3D renderer built on BlueJay.
 add_executable(simple_renderer main.cpp SpinningShapes.cpp)
 
-# The engine owns the window and input, so the example only needs BlueJay.
-target_link_libraries(simple_renderer PRIVATE BlueJay::Engine)
+# The engine owns the window and input. EnTT is the game's own ECS (the engine
+# uses flecs internally and never exposes either), so the example links it itself.
+target_link_libraries(simple_renderer PRIVATE BlueJay::Engine EnTT::EnTT)
 
 if(MSVC)
   target_compile_options(simple_renderer PRIVATE /W4 /permissive-)
