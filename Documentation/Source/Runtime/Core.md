@@ -37,12 +37,18 @@ Math types, primitive meshes, frame timing, frame-time statistics and the two me
 
 | Member | Description |
 | --- | --- |
-| `BlueJay::Stats::shaderCompiles`, `BlueJay::Stats::bufferReallocs` | Global `std::atomic<uint32_t>` counters, written to the CSV. Meant to read zero during gameplay. Bumped by `CreateGraphicsPipeline` and `CreateBuffer` in [Rendering](Rendering.md). |
+| `BlueJay::Stats::shaderCompiles`, `BlueJay::Stats::bufferReallocs` | Global `std::atomic<uint32_t>` counters, written to the CSV. Meant to read zero during gameplay. Bumped by `BlueJay::GPU::CreateGraphicsPipeline` and `BlueJay::GPU::CreateBuffer` in [Rendering](Rendering.md). |
+| `struct Hitch` | `frame` (index), `atSeconds` (elapsed time), `ms` (frame time). |
+| `struct RunInfo` | Strings `build`, `commit`, `driver`, `resolution`, `presentMode`, written as context columns. |
 | `FrameStats::BudgetMs`, `FrameStats::HitchMs` | 16.67 ms (60 FPS) and 33.3 ms (30 FPS). |
-| `bool Record(double frameMs)` | Stores a frame time; returns `true` if it exceeds `HitchMs`. |
-| `void Reset()` | Clears recorded frames. |
-| `void BeginMeasure()` | Starts the measured run: clears recorded frames and zeroes both counters, so the CSV row covers gameplay only. `Run()` calls it once when warmup ends. |
-| `bool AppendCSV(path, runName) const` | Appends one row (frames, average, 1% and 0.1% lows in ms and FPS, counts over budget and hitch, the two counters). Writes the header for a new file. Returns `false` if no frames were recorded or the file cannot be opened. |
+| `FrameStats()` | Reserves room for 10 minutes of frames at 60 FPS. |
+| `bool Record(double frameMs)` | Stores a frame time; returns `true` if it exceeds `HitchMs`. Does not store a `Hitch`. |
+| `bool Record(double frameMs, uint64_t frameIndex, double elapsedSeconds)` | Same, and also stores a `Hitch` when the frame exceeds `HitchMs`. `Run()` uses this one. |
+| `void Reset()` | Clears recorded frames and hitches. |
+| `void BeginMeasure()` | Starts the measured run: calls `Reset()` and zeroes both counters, so the CSV row covers gameplay only. `Run()` calls it once when warmup ends. |
+| `bool AppendCSV(path, runName, const RunInfo&) const` | Appends one row: frames, average, 1% and 0.1% lows in ms and FPS, counts over budget and hitch, the two counters, then the `RunInfo` columns. Writes the header for a new file. Returns `false` if no frames were recorded or the file cannot be opened. |
+| `bool WriteHitchesCSV(path, runName) const` | Appends one `run,frame_index,elapsed_seconds,ms` row per stored hitch, with a header for a new file. Returns `false` if there are no hitches or the file cannot be opened. |
+| `InGameCompiles()`, `InGameReallocs()` | Current values of the two global counters. `Run()` exits with code 2 if either is non-zero at the end. |
 
 ### Memory (`BlueJay::Memory`)
 
@@ -61,3 +67,6 @@ Standard library only. No other engine module or third-party library.
 - Math types live in the global namespace and have no `Vector2`/`Vector3` length, lerp or quaternion helpers; there is no `RotationZ`.
 - `Arena` and `PoolAllocator` have no name, high-water mark or Tracy memory hooks.
 - `ArenaAllocator.h` and `PoolAllocator.h` use `#pragma once` only; the other headers also carry include guards.
+- `FrameStats`, `Hitch` and `RunInfo` are in the global namespace, while the counters are in `BlueJay::Stats`.
+- `InGameCompiles()` and `InGameReallocs()` read the process-wide counters, not anything owned by the `FrameStats` instance.
+- `WriteHitchesCSV` has no test.

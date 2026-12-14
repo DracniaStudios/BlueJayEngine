@@ -1,14 +1,14 @@
 # Rendering
 
-Source: `Source/Runtime/Rendering/` (`Camera.h`, `CameraController.h`, `CameraController.cpp`, `GPUCreate.h`, `GPUCreate.cpp`, `Renderer.h`, `Renderer.cpp`, `Window.h`, `Window.cpp`)
+Source: `Source/Runtime/Rendering/` (`Camera.h`, `CameraController.h`, `CameraController.cpp`, `GPUCreate.h`, `GPUCreate.cpp`, `GPUScope.h`, `GPUScope.cpp`, `Renderer.h`, `Renderer.cpp`, `Window.h`, `Window.cpp`)
 
 ## Purpose
 
-A CPU software rasteriser for flat-shaded meshes, a first-person camera, and an SDL3 window that presents the CPU framebuffer. This is the interim renderer; the planned GPU renderer is described in the Roadmap and the project's renderer plan.
+A CPU software rasteriser for flat-shaded meshes, a first-person camera, and an SDL3 window that presents the CPU framebuffer through the SDL GPU API. The window owns an `SDL_GPUDevice`, uploads the CPU pixels to a GPU texture each frame and blits them to the swapchain. This is the interim renderer; the planned GPU renderer is described in the Roadmap and "Clustered Forward Hybrid Renderer Steps.md".
 
 ## Public API
 
-All types are in the global namespace.
+All types are in the global namespace except the `BlueJay::GPU` creation wrappers.
 
 ### `class Camera` (`Camera.h`, header-only)
 
@@ -38,32 +38,52 @@ Colours are packed with a gamma 2.0 approximation of sRGB.
 
 ### `class Window`
 
+SDL types are only forward-declared in `Window.h`; every SDL call is in `Window.cpp`. Not copyable.
+
 | Member | Description |
 | --- | --- |
-| `title` | Window title string. |
-| `Init()`, `InitRenderer()`, `InitTexture()` | Call in order; each returns `false` on failure. Creates a resizable window at 2x the logical size with letterboxed logical presentation. |
-| `Shutdown()` | Destroys SDL objects and calls `SDL_Quit`. Safe to call twice; the destructor calls it. |
-| `Present(const uint32_t* pixels)` | Uploads a `SCREEN_WIDTH` x `SCREEN_HEIGHT` framebuffer and presents it with nearest filtering. |
+| `title` | Window title string. Default `"BlueJay - Window (Version)"`. |
+| `Init()` | `SDL_Init` for video and gamepad. Returns `false` on failure. |
+| `InitRenderer()` | Creates a resizable window at 2x the logical size, sets `SDL_HINT_GPU_DRIVER` to `"vulkan"`, creates an `SDL_GPUDevice` for SPIR-V or DXIL shaders (debug mode when `BLUEJAY_GPU_DEBUG` is 1) and claims the window for it. |
+| `InitTexture()` | Creates the 640x320 `B8G8R8A8_UNORM` framebuffer texture and an upload transfer buffer, both through the `BlueJay::GPU` wrappers. |
+| `Shutdown()` | Waits for the GPU, releases the texture, transfer buffer and window claim, destroys the device and window, and calls `SDL_Quit`. Safe to call twice; the destructor calls it. |
+| `Present(const uint32_t* pixels, uint64_t frameIndex)` | Copies a `SCREEN_WIDTH` x `SCREEN_HEIGHT` ARGB8888 framebuffer into the transfer buffer, uploads it in a copy pass, and blits it to the swapchain at the largest whole-number scale that fits, centred, with nearest filtering. With `BLUEJAY_GPU_DEBUG` it inserts a `"Frame <n>"` debug label. |
+| `UseBenchmarkPresentMode()` | Switches the swapchain to immediate, else mailbox, else keeps vsync. |
+| `PresentModeName()` | `"vsync"`, `"immediate"` or `"mailbox"`. |
+| `DriverName()` | `SDL_GetGPUDeviceDriver`, or `"none"` without a device. |
 | `SetTitle(const char*)`, `SetMouseCaptured(bool)` | Title and relative mouse mode. |
 
 `SCREEN_WIDTH` (640) and `SCREEN_HEIGHT` (320) are constants in an anonymous namespace in `Window.h`.
 
-### SDL GPU creation wrappers (`GPUCreate.h`)
+### SDL GPU creation wrappers (`GPUCreate.h`, `BlueJay::GPU`)
 
-Instrumentation for the planned GPU renderer: every SDL GPU object is created through these, so it carries a debug name for RenderDoc / Nsight / RGP captures and the `BlueJay::Stats` counters cannot be skipped. The header only forward-declares SDL types. Each wrapper copies the caller's `props` and adds the name; names appear only on a device created with debug mode on.
+Every SDL GPU object should be created through these, so it carries a debug name for RenderDoc / Nsight / RGP captures and the `BlueJay::Stats` counters cannot be skipped. The header only forward-declares SDL types. Each wrapper copies the caller's `props` into a temporary property set and adds the name; names appear only on a device created with debug mode on.
 
-| Member | Description |
+| Function | Wraps | Counter |
+| --- | --- | --- |
+| `CreateShader(device, info, name)` | `SDL_CreateGPUShader` | None |
+| `CreateGraphicsPipeline(device, info, name)` | `SDL_CreateGPUGraphicsPipeline` | `shaderCompiles` |
+| `CreateComputePipeline(device, info, name)` | `SDL_CreateGPUComputePipeline` | None |
+| `CreateBuffer(device, info, name)` | `SDL_CreateGPUBuffer` | `bufferReallocs` |
+| `CreateTexture(device, info, name)` | `SDL_CreateGPUTexture` | None (render targets are recreated on resize) |
+| `CreateTransferBuffer(device, info, name)` | `SDL_CreateGPUTransferBuffer` | None |
+
+`class GPUDebugGroup(commandBuffer, name)` (global namespace, same header) is a scope guard around `SDL_PushGPUDebugGroup` / `SDL_PopGPUDebugGroup`. Not copyable.
+
+### GPU debug scopes (`GPUScope.h`)
+
+| Name | Description |
 | --- | --- |
-| `CreateGraphicsPipeline(device, info, name)` | `SDL_CreateGPUGraphicsPipeline` with a name. Bumps `shaderCompiles`. |
-| `CreateBuffer(device, info, name)` | `SDL_CreateGPUBuffer` with a name. Bumps `bufferReallocs`. |
-| `CreateTexture(device, info, name)` | `SDL_CreateGPUTexture` with a name. Not counted, because render targets are recreated on resize. |
-| `class GPUDebugGroup(commandBuffer, name)` | Scope guard around `SDL_PushGPUDebugGroup` / `SDL_PopGPUDebugGroup`, to label a pass in a capture. Not copyable. |
+| `struct GPUScope(commandBuffer, name)` | Pushes and pops an SDL GPU debug group, but only when `BLUEJAY_GPU_DEBUG` is 1; otherwise it does nothing. |
+| `BLUEJAY_GPU_SCOPE(commandBuffer, name)` | Opens a Tracy `ZoneScopedN(name)` and a `GPUScope` for the enclosing block. `name` must be a string literal. Used in `Window::Present`. |
+
+`BLUEJAY_GPU_DEBUG` is a public compile definition of `bluejay_engine`: 1 when the CMake option `BLUEJAY_GPU_DEBUG` is `ON` (default) and the config is not Release, else 0.
 
 ## Dependencies
 
 - [Core](Core.md): math types, `Mesh`, `Arena`, `BlueJay::Stats` (`GPUCreate.cpp`).
 - [InputSystem](InputSystem.md): `CameraController` only.
-- ThirdParty: SDL3 (`Window.cpp`, `GPUCreate.cpp`), Tracy (zones in `Renderer.cpp` and `Window.cpp`).
+- ThirdParty: SDL3 (`Window.cpp`, `GPUCreate.cpp`, `GPUScope.h`), Tracy (zones in `Renderer.cpp`, `Window.cpp` and `GPUScope.h`).
 
 ## Known gaps
 
@@ -71,4 +91,9 @@ Instrumentation for the planned GPU renderer: every SDL GPU object is created th
 - `Window.h` declares `SCREEN_WIDTH`/`SCREEN_HEIGHT` in an anonymous namespace inside a header, so every translation unit gets its own copy, and the size cannot change at run time.
 - `DrawMesh` allocates from the 1 MiB arena per mesh per frame and throws `std::bad_alloc` once a frame's vertices exceed it.
 - No textures, per-vertex attributes, far-plane or side clipping (triangles are only clipped to the screen rectangle during fill).
-- Nothing calls the `GPUCreate` wrappers yet: there is no `SDL_GPUDevice`, so they are compiled but not exercised at run time.
+- `InitRenderer` pins `SDL_HINT_GPU_DRIVER` to `"vulkan"`, so the DXIL shader format it requests is never used, and a machine without Vulkan gets no device.
+- `Present` does not check the results of `SDL_AcquireGPUCommandBuffer` or `SDL_MapGPUTransferBuffer` before using them.
+- Two debug-group helpers exist: `GPUDebugGroup` (always active, unused) and `GPUScope` (compiled out without `BLUEJAY_GPU_DEBUG`). `GPUScope.cpp` only includes its header.
+- `GPUScope.h` includes `<SDL3/SDL_gpu.h>` and `<tracy/Tracy.hpp>`, unlike `Window.h` and `GPUCreate.h`, which keep SDL out of the header. The public-header check does not catch it because Rendering is not in `BLUEJAY_MODULES`.
+- `CreateShader`, `CreateGraphicsPipeline`, `CreateComputePipeline` and `CreateBuffer` have no callers yet; only `CreateTexture` and `CreateTransferBuffer` are used, by `Window`.
+- No `BLUEJAY_HEADLESS` guard: `Window` always needs a display and GPU.
