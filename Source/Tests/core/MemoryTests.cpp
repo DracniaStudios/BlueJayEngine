@@ -89,6 +89,21 @@ void ArenaTests() {
         Check(!Throws([&] { arena.allocate(64, 1); }), "arena is usable again after reset");
         Check(Throws([&] { arena.reset(); arena.allocate(65, 1); }), "request larger than the arena throws");
     }
+
+    {   // AllocateArray: aligned, value-initialised, and empty for a count of 0.
+        using BlueJay::Memory::AllocateArray;
+        Arena arena(1024);
+        arena.allocate(1, 1);  // knock the offset off alignment first
+
+        const auto blocks = AllocateArray<OverAligned>(arena, 3);
+        bool zeroed = true;
+        for (const OverAligned& block : blocks) {
+            for (float v : block.v) { zeroed = zeroed && v == 0.0f; }
+        }
+        Check(blocks.size() == 3 && IsAligned(blocks.data(), alignof(OverAligned)), "array is sized and aligned");
+        Check(zeroed, "array elements are value-initialised");
+        Check(AllocateArray<Vec3>(arena, 0).empty(), "count 0 gives an empty span");
+    }
 }
 
 void PoolTests() {

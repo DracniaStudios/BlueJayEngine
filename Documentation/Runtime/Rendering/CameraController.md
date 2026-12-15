@@ -1,6 +1,6 @@
 # CameraController
 
-class in global namespace / Implemented in: [`Rendering/CameraController.h`](../../../Source/Runtime/Rendering/CameraController.h)
+class in global namespace / Implemented in: [`Rendering/Camera/CameraController.h`](../../../Source/Runtime/Rendering/Camera/CameraController.h)
 
 ## Description
 
@@ -19,8 +19,8 @@ Call [Update](#cameracontrollerupdate) once per frame with the camera to move. T
 Moving diagonally is never faster than moving along one axis.
 
 ```cpp
-#include <Rendering/Camera.h>
-#include <Rendering/CameraController.h>
+#include <Rendering/Camera/Camera.h>
+#include <Rendering/Camera/CameraController.h>
 #include <InputSystem/InputSystem.h>
 
 class MyGame : public Game {

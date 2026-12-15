@@ -55,9 +55,8 @@ std::span<T> AllocateArray(Arena& arena, size_t count) {
 
 	if (count == 0) { return {}; }
 	T* first = static_cast<T*>(arena.allocate(sizeof(T) * count, alignof(T)));
-	for (size_t i = 0; i < count; i++) { ::new (static_cast<void*>(first + i)) T{}; }
+	std::uninitialized_value_construct_n(first, count);
 	return { first, count };
-
 }
 
 }  // namespace BlueJay::Memory

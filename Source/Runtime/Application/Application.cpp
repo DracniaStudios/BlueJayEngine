@@ -1,4 +1,5 @@
 #include "Application.h"
+
 #include <Application/FrameLimiter.h>
 
 #include <Core/Clock.h>
@@ -8,14 +9,15 @@
 #include <InputSystem/BindingHotkeys.h>
 #include <InputSystem/InputSystem.h>
 
-#include <Rendering/Window.h>
-#include <Rendering/Renderer.h>
 #include <Rendering/Frame/FramePipeline.h>
+#include <Rendering/Renderer.h>
+#include <Rendering/Window.h>
 
 #include <SDL3/SDL.h>
 #include <tracy/Tracy.hpp>
 
 #include <array>
+#include <cstdio>
 
 namespace {
 
@@ -25,41 +27,58 @@ namespace {
 	constexpr bool HeadlessBuild = false;
 #endif
 
-	// Simulation Path. Both Loops called it so they simulate identically.
-	bool StepSimulation(const AppConfig& config, Game& game, FixedTimestep& fixedStep, float deltaTime, uint32_t& fixedTicks) {
-		fixedStep.Accumulate(deltaTime);
-		while (fixedStep.Step()) {
-			// Inputs stamped for this tick then simulates it
-			game.ApplyCommand(fixedTicks);
+	// Fixed-rate simulation shared by both loops, so headless and windowed runs tick identically.
+	class Simulation {
+	public:
+		Simulation(const AppConfig& config, Game& g)
+			: game(g), fixedStep(config.fixedUpdateRate), maxTicks(config.maxFixedTicks) {}
 
-			game.FixedUpdate(fixedStep.StepSeconds());
-			++fixedTicks;
-			if (config.maxFixedTicks > 0 && fixedTicks >= config.maxFixedTicks) { return false; }
+		// Runs the fixed ticks deltaTime pays for and returns false once maxFixedTicks have run.
+		bool Advance(float deltaTime) {
+			fixedStep.Accumulate(deltaTime);
+			while (fixedStep.Step()) {
+				game.ApplyCommand(ticks);  // inputs stamped for this tick, then simulate it
+				game.FixedUpdate(fixedStep.StepSeconds());
+				++ticks;
+				if (maxTicks > 0 && ticks >= maxTicks) { return false; }
+			}
+			return true;
 		}
-		return true;
-	}
+
+		// How far (0..1) this frame is between the last two ticks; read it after Advance.
+		float Alpha() const { return fixedStep.Alpha(); }
+
+		// With a tick limit set, prints the hash in one format so runs compare line for line.
+		void PrintHash(const char* mode) const {
+			if (maxTicks == 0) { return; }
+			std::printf("SimulationHash: %016llx after %u ticks (%s)\n",
+				(unsigned long long)game.SimulationHash(), ticks, mode);
+		}
+
+	private:
+		Game& game;
+		FixedTimestep fixedStep;
+		uint32_t maxTicks;
+		uint32_t ticks = 0;
+	};
 
 	int RunHeadless(const AppConfig& config, Game& game) {
 		BlueJay::Render::MeshLibrary meshes;
 		game.Load(meshes);
 
-		// Wake once per FixedTick.
-		FrameLimiter tickPacer(float(config.fixedUpdateRate));
+		FrameLimiter tickPacer(float(config.fixedUpdateRate));  // wake once per fixed tick
 		Clock clock;
-		FixedTimestep fixedStep(config.fixedUpdateRate);
-		uint32_t fixedTicks = 0;
+		Simulation simulation(config, game);
 		bool running = true;
 
 		while (running) {
 			tickPacer.Wait();
-			running = StepSimulation(config, game, fixedStep, clock.Tick(), fixedTicks);
+			running = simulation.Advance(clock.Tick());
 			FrameMark;
 		}
 
-		std::printf("SimulationHash: %16llx after %u ticks (headlesss)\n",
-			(unsigned long long)game.SimulationHash(), fixedTicks);
+		simulation.PrintHash("headless");
 		return 0;
-
 	}
 
 }
@@ -72,7 +91,7 @@ int Run(const AppConfig& config, Game& game) {
 	window.title = config.title;
 	if (!window.Init() || !window.InitRenderer() || !window.InitTexture()) { return 1; }
 
-	if (config.uncapped > 0.0f) {
+	if (config.uncapped) {
 		window.UseBenchmarkPresentMode();
 		SDL_Log("Benchmark Present Mode: %s", window.PresentModeName());
 	}
@@ -98,13 +117,12 @@ int Run(const AppConfig& config, Game& game) {
 	
 	FrameLimiter limiter(config.uncapped ? 0.0f : config.frameRateLimit);
 	Clock clock;
-	FixedTimestep fixedStep(config.fixedUpdateRate);
-	uint32_t fixedTicks = 0;
+	Simulation simulation(config, game);
 	bool running = true;
 
 	// Frame Profiler
 	FrameStats stats;
-	double elapsed = 0.0f;
+	double elapsed = 0.0;
 	uint64_t frameIndex = 0;
 	bool measuring = false;  // false during warmup
 
@@ -161,32 +179,23 @@ int Run(const AppConfig& config, Game& game) {
 
 		{
 			ZoneScopedN("FixedUpdate");
-			game.fixedAlpha = fixedStep.Alpha();
-			if (!StepSimulation(config, game, fixedStep, deltaTime, fixedTicks)) {
-				running = false;
-			}
+			if (!simulation.Advance(deltaTime)) { running = false; }
 		}
-		
+
+		// This arena last held the packet from FramesInFlight frames ago, which nothing reads now.
 		BlueJay::Memory::Arena& frameArena = frameArenas[frameIndex % BlueJay::Render::FramesInFlight];
-		frameArena.reset(); // Nothing reads this Data
+		frameArena.reset();
 
 		BlueJay::Render::FramePacket packet;
 		packet.frameIndex = frameIndex;
 		{
 			ZoneScopedN("Extract");
-			game.Extract(packet, frameArena);
+			game.Extract(packet, frameArena, simulation.Alpha());
 		}
 
-		std::span<BlueJay::Render::PreparedDraw> order;
-		{
-			ZoneScopedN("Prepare");
-			order = BlueJay::Render::PrepareFrame(packet, frameArena);
-		}
-
-		{
-			ZoneScopedN("Record");
-			BlueJay::Render::RecordFrame(packet, order, meshes, renderer);
-		}
+		// Both open their own Tracy zones.
+		const auto order = BlueJay::Render::PrepareFrame(packet, frameArena);
+		BlueJay::Render::RecordFrame(packet, order, meshes, renderer);
 
 		{
 			ZoneScopedN("Present");
@@ -207,10 +216,7 @@ int Run(const AppConfig& config, Game& game) {
 		window.PresentModeName()
 	};
 
-	if (config.maxFixedTicks > 0) {
-		std::printf("SimulationHash: %016llx after %u ticks (windowed)\n",
-			(unsigned long long)game.SimulationHash(), fixedTicks);
-	}
+	simulation.PrintHash("windowed");
 
 	stats.AppendCSV(config.statsFile, config.runName, info);
 	stats.WriteHitchesCSV(config.hitchFile, config.runName);
