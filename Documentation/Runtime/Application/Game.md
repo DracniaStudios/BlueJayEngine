@@ -69,7 +69,7 @@ int main() {
 }
 ```
 
-Additional resources: [AppConfig](AppConfig.md), [Renderer](../Rendering/Renderer.md), [InputSystem](../InputSystem/InputSystem.md).
+Additional resources: [AppConfig](AppConfig.md), [Renderer](../Rendering/Renderer.md), [InputSystem](../InputSystem/InputSystem.md), [FramePacket](../Rendering/FramePacket.md), [FramePipeline](../Rendering/FramePipeline.md), [FrameLimiter](FrameLimiter.md).
 
 ## Public Methods
 
