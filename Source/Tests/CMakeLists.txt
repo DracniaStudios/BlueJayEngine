@@ -11,6 +11,12 @@ add_executable(bluejay_frame_stats_tests core/FrameStatsTests.cpp)
 target_link_libraries(bluejay_frame_stats_tests PRIVATE BlueJay::Engine)
 add_test(NAME bluejay.core.frame_stats COMMAND bluejay_frame_stats_tests)
 
+# --- Rule: the renderer never reads the ECS (renderer Step 2) ------------
+add_test(NAME bluejay.rendering_reads_packet_only
+  COMMAND "${CMAKE_COMMAND}"
+          -DRENDERING_DIR=${BLUEJAY_RUNTIME_DIR}/Rendering
+          -P "${PROJECT_SOURCE_DIR}/cmake/CheckNoEcsInRenderer.cmake")
+
 # Both rules below cover only the modules in BLUEJAY_MODULES (see the root
 # CMakeLists.txt), i.e. the parts of Source/Runtime that are in the library.
 

@@ -6,7 +6,7 @@ class in global namespace / Implemented in: [`Rendering/Renderer.h`](../../../So
 
 A software rasteriser that draws flat-shaded meshes into a 32-bit framebuffer on the CPU.
 
-The renderer owns a colour buffer and a depth buffer of the size you construct it with. Each frame you [Clear](#rendererclear) it, draw meshes with [DrawMesh](#rendererdrawmesh), and hand [Pixels](#rendererpixels) to a [Window](Window.md) to show them. [Run](../Application/Game.md#run) creates the renderer and presents it for you; your [Game.Render](../Application/Game.md#gamerender) only clears and draws.
+The renderer owns a colour buffer and a depth buffer of the size you construct it with. Each frame you [Clear](#rendererclear) it, draw meshes with [DrawMesh](#rendererdrawmesh), and hand [Pixels](#rendererpixels) to a [Window](Window.md) to show them. [Run](../Application/Game.md#run) creates the renderer and draws the frame packet your [Game.Extract](../Application/Game.md#gameextract) fills, so a game only calls `Renderer` directly when it runs its own loop.
 
 `DrawMesh` does the following for every triangle:
 
@@ -18,14 +18,14 @@ The renderer owns a colour buffer and a depth buffer of the size you construct i
 Colours are converted to 8-bit with an approximate gamma of 2.0, so [Triangle.color](../Core/Triangle.md#trianglecolor) is in linear space.
 
 ```cpp
-void MyGame::Render(Renderer& renderer) {
-    const Matrix4x4 view = camera_.View();
-    const Vector3 lightDir = camera_.ToViewSpace(Normalize({ 0.4f, 0.8f, 0.6f }));
+// One frame of a hand-written loop; Run() does this for you from the frame packet.
+const Matrix4x4 view = camera.View();
+const Vector3 lightDir = camera.ToViewSpace(Normalize({ 0.4f, 0.8f, 0.6f }));
 
-    renderer.Clear(0xFF14181F);   // dark blue-grey, opaque
-    renderer.DrawMesh(cube_, Translation({ -2, 0, 0 }) * RotationY(angle_), view, proj_, lightDir);
-    renderer.DrawMesh(pyramid_, Translation({ 2, 0, 0 }), view, proj_, lightDir);
-}
+renderer.Clear(0xFF14181F);   // dark blue-grey, opaque
+renderer.DrawMesh(cube, Translation({ -2, 0, 0 }) * RotationY(angle), view, proj, lightDir);
+renderer.DrawMesh(pyramid, Translation({ 2, 0, 0 }), view, proj, lightDir);
+window.Present(renderer.Pixels(), frameIndex);
 ```
 
 `Renderer` cannot be copied, because it owns an [Arena](../Core/Arena.md).

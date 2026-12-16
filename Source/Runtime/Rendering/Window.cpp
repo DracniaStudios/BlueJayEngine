@@ -61,7 +61,7 @@ bool Window::InitRenderer() {
 	}
 
 	if (!SDL_SetGPUAllowedFramesInFlight(device, BlueJay::Render::FramesInFlight)) {
-		std::fprintf(stderr, "Settings frames in flight faliled: %s\n", SDL_GetError());
+		std::fprintf(stderr, "Setting frames in flight failed: %s\n", SDL_GetError());
 		return false;
 	}
 

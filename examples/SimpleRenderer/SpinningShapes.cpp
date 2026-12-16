@@ -104,7 +104,8 @@ bool SpinningShapes::Update(float deltaTime) {
 	namespace Inp = InputSystem;
 	Inp::InputSystem& input = Inp::InputSystem::getInstance();
 
-	if (input.IsActionPressed(Inp::ACTION_MOVE_INTERACT)) { paused = !paused; }
+	// Two presses before the next tick cancel out, as two toggles would.
+	if (input.IsActionPressed(Inp::ACTION_MOVE_INTERACT)) { pauseTogglePending = !pauseTogglePending; }
 	if (flyThrough) {
 		flyTime = std::fmod(flyTime + deltaTime, kLegs * kLegSeconds);
 		FollowPath(camera, flyTime);
@@ -116,11 +117,14 @@ bool SpinningShapes::Update(float deltaTime) {
 	return !input.IsActionPressed(Inp::ACTION_UI_PAUSE);
 }
 
-void SpinningShapes::Extract(BlueJay::Render::FramePacket& packet, BlueJay::Memory::Arena& frameArena) {
+void SpinningShapes::ApplyCommand(uint32_t /*tick*/) {
+	if (pauseTogglePending) { paused = !paused; }
+	pauseTogglePending = false;
+}
 
-	// Long list of items :(
-	
-	// Set Packet Data
+void SpinningShapes::Extract(BlueJay::Render::FramePacket& packet, BlueJay::Memory::Arena& frameArena,
+	float fixedAlpha) {
+
 	packet.view.view = camera.View();
 	packet.view.projection = projection;
 	packet.view.lightDirection = camera.ToViewSpace(lightWorld);
@@ -130,14 +134,12 @@ void SpinningShapes::Extract(BlueJay::Render::FramePacket& packet, BlueJay::Memo
 	auto drawable = world.view<const Position, const MeshRef, const Spin>();
 	packet.draws = BlueJay::Memory::AllocateArray<BlueJay::Render::DrawItem>(frameArena, drawable.size_hint());
 
-	// Spin Advanncs at the fixed rate
-	/// Blend last two ticks so it stays smooth at any frame rate.
-	const float alpha = FixedAlpha();
+	// Blend the last two fixed ticks so the spin stays smooth at any frame rate.
 	size_t count = 0;
 	for (auto [entity, position, meshRef, spin] : drawable.each()) {
 
-		const float yaw = spin.prevYaw + (spin.yaw - spin.prevYaw) * alpha;
-		const float pitch = spin.prevPitch + (spin.pitch - spin.prevPitch) * alpha;
+		const float yaw = spin.prevYaw + (spin.yaw - spin.prevYaw) * fixedAlpha;
+		const float pitch = spin.prevPitch + (spin.pitch - spin.prevPitch) * fixedAlpha;
 
 		packet.draws[count++] = { meshRef.mesh, Translation(position.value) * RotationY(yaw) * RotationX(pitch) };
 	}

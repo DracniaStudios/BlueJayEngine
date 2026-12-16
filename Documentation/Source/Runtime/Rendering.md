@@ -1,6 +1,6 @@
 # Rendering
 
-Source: `Source/Runtime/Rendering/` (`Camera.h`, `CameraController.h`, `CameraController.cpp`, `GPUCreate.h`, `GPUCreate.cpp`, `Renderer.h`, `Renderer.cpp`, `Window.h`, `Window.cpp`)
+Source: `Source/Runtime/Rendering/` (`Camera/Camera.h`, `Camera/CameraController.h`, `Camera/CameraController.cpp`, `Frame/FramePacket.h`, `Frame/FramePipeline.h`, `Frame/FramePipeline.cpp`, `GPU/GPUCreate.h`, `GPU/GPUCreate.cpp`, `GPU/GPUScope.h`, `GPU/GPUScope.cpp`, `MeshLibrary.h`, `Renderer.h`, `Renderer.cpp`, `Window.h`, `Window.cpp`)
 
 ## Purpose
 
@@ -10,7 +10,7 @@ A CPU software rasteriser for flat-shaded meshes, a first-person camera, and an 
 
 All types are in the global namespace.
 
-### `class Camera` (`Camera.h`, header-only)
+### `class Camera` (`Camera/Camera.h`, header-only)
 
 | Member | Description |
 | --- | --- |
@@ -48,7 +48,7 @@ Colours are packed with a gamma 2.0 approximation of sRGB.
 
 `SCREEN_WIDTH` (640) and `SCREEN_HEIGHT` (320) are constants in an anonymous namespace in `Window.h`.
 
-### SDL GPU creation wrappers (`GPUCreate.h`)
+### SDL GPU creation wrappers (`GPU/GPUCreate.h`)
 
 Instrumentation for the planned GPU renderer: every SDL GPU object is created through these, so it carries a debug name for RenderDoc / Nsight / RGP captures and the `BlueJay::Stats` counters cannot be skipped. The header only forward-declares SDL types. Each wrapper copies the caller's `props` and adds the name; names appear only on a device created with debug mode on.
 

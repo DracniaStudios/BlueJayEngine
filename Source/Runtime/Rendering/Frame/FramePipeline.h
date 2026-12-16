@@ -17,13 +17,11 @@ class Renderer;
 namespace BlueJay::Render {
 
 	struct PreparedDraw {
-		uint32_t drawIndex = 0; // Into FramePacket::Draws
-	
-		// Decimals are more accurate when close to 0.
-		float viewDepth = 0.0f; // Distance in from of the camera. (Sort Key)
+		uint32_t drawIndex = 0;   // into FramePacket::draws
+		float viewDepth = 0.0f;   // distance in front of the camera (the sort key)
 	};
 
-	// Return the Packet's draw sorted fron to back in the allocated FrameArena.
+	// Returns the packet's draws sorted front to back, allocated from frameArena.
 	std::span<PreparedDraw> PrepareFrame(const FramePacket& packet, Memory::Arena& frameArena);
 
 	// Draw the prepared list into Renderer in order.

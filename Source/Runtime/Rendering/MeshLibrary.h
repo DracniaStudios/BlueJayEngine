@@ -2,17 +2,20 @@
 #ifndef MESH_LIBRARY_H
 #define MESH_LIBRARY_H
 
-// Meshed are added ocne at load and referred to by MeshId from then on,
-// Frame Packets carry the 4-byte index intead of a poitner into game memory;
+// Meshes are added once at load and referred to by a 4-byte MeshId from then on.
 
 #include <Core/Core.h>
-#include <Rendering/Frame/FramePacket.h>
 
 #include <cassert>
+#include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <vector>
 
 namespace BlueJay::Render {
+
+	// Index into MeshLibrary, plain data so it can sit in a frame packet.
+	using MeshId = uint32_t;
 
 	class MeshLibrary {
 

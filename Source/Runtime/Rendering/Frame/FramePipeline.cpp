@@ -13,26 +13,22 @@ namespace BlueJay::Render {
 		ZoneScoped;
 		std::span<PreparedDraw> order = Memory::AllocateArray<PreparedDraw>(frameArena, packet.draws.size());
 
-		// Each chunk write only its own slots, so chucks can run on any worker.
-		Jobs::ParallelFor( uint32_t(order.size()), 64, 
-			[&](uint32_t begin, uint32_t end) {
-				for (uint32_t i = begin; i < end; ++i) {
-					const Matrix4x4 modelView = packet.view.view * packet.draws[i].model;
+		// Each chunk writes only its own slots, so chunks can run on any worker.
+		Jobs::ParallelFor(uint32_t(order.size()), 64, [&](uint32_t begin, uint32_t end) {
+			for (uint32_t i = begin; i < end; ++i) {
+				// Sort key is the origin's view-space depth, which is -z because the camera looks down -Z.
+				const Matrix4x4& model = packet.draws[i].model;
+				const Vector3 origin{ model.matrix[0][3], model.matrix[1][3], model.matrix[2][3] };
+				order[i] = { i, -TransformPoint(packet.view.view, origin).z };
+			}
+		});
 
-					// The camera looks down -Z, so the origin's depth id front of it, is -z.
-					order[i] = { i, -modelView.matrix[2][3] };
-
-				}
-			});
-
-		// Front to Back letsn the depth test reject hidden pixels early.
-		// Keep packet order, so the result is the same on every run & worker count.
+		// Front to back for early depth rejection, with ties in packet order so every run sorts the same.
 		std::ranges::sort(order, [](const PreparedDraw& a, const PreparedDraw& b) {
 			return a.viewDepth != b.viewDepth ? a.viewDepth < b.viewDepth : a.drawIndex < b.drawIndex;
-			});
+		});
 
 		return order;
-
 	}
 
 	void RecordFrame(const FramePacket& packet, std::span<const PreparedDraw> order, const MeshLibrary& meshes, Renderer& renderer) {
@@ -47,7 +43,7 @@ namespace BlueJay::Render {
 				packet.view.view, 
 				packet.view.projection, 
 				packet.view.lightDirection);
-		};
+		}
 
 	}
 

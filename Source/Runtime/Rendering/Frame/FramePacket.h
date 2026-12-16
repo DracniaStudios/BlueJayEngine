@@ -2,24 +2,18 @@
 #ifndef FRAME_PACKET_H
 #define FRAME_PACKET_H
 
-// Frame Packets is the only thing the Renderer reads about the Game World.
-// Game::Extract will fill it once per frame.
+// The frame packet, filled by Game::Extract each frame, is the only thing the renderer reads about the game world.
 
 #include <Core/Core.h>
+#include <Rendering/MeshLibrary.h>
 
 #include <cstdint>
 #include <span>
 
 namespace BlueJay::Render {
 
-
-	// Anti-DLSS
-	// CPU Frame that can be in flight at once: (GPU works on Frame N while the CPU build Frame N+1).
+	// Frames that can be in flight at once (the GPU works on frame N while the CPU builds N+1).
 	inline constexpr uint32_t FramesInFlight = 2;
-
-
-	// Index into MeshLibrary. Plain Data that sits on the packet.
-	using MeshId = uint32_t;
 
 	struct ViewData {
 		Matrix4x4 view; // World -> View Space
@@ -30,13 +24,13 @@ namespace BlueJay::Render {
 
 	struct DrawItem {
 		MeshId mesh = 0;
-		Matrix4x4 model; // object -> World, alreadty interpolated for this frame;
+		Matrix4x4 model; // Object -> World, already interpolated for this frame
 	};
 
 	struct FramePacket {
 		uint64_t frameIndex = 0;
 		ViewData view;
-		std::span<DrawItem> draws; // Lines in Frame's Arena
+		std::span<DrawItem> draws; // Lives in the frame's arena
 	};
 
 } // namespace BlueJay::Render

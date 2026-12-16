@@ -1,6 +1,6 @@
 # Camera
 
-class in global namespace / Implemented in: [`Rendering/Camera.h`](../../../Source/Runtime/Rendering/Camera.h)
+class in global namespace / Implemented in: [`Rendering/Camera/Camera.h`](../../../Source/Runtime/Rendering/Camera/Camera.h)
 
 ## Description
 
@@ -11,7 +11,7 @@ A first-person camera described by a position and two look angles.
 Pass [View](#cameraview) to [Renderer.DrawMesh](Renderer.md#rendererdrawmesh) as the view matrix. To move the camera from player input, use a [CameraController](CameraController.md).
 
 ```cpp
-#include <Rendering/Camera.h>
+#include <Rendering/Camera/Camera.h>
 
 Camera camera;                     // at (0, 0, 7), looking down -Z
 camera.Look(0.3f, -0.1f);          // turn left a little, tilt down a little

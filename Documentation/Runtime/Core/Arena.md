@@ -48,6 +48,12 @@ Additional resources: [PoolAllocator](PoolAllocator.md), [Renderer](../Rendering
 | [allocate](#arenaallocate) | Returns the next aligned piece of the block. |
 | [reset](#arenareset) | Makes the whole block available again. |
 
+## Related Functions
+
+| Function | Description |
+| --- | --- |
+| [AllocateArray](#allocatearray) | Allocates and value-initialises an array of `T` from an arena. |
+
 ---
 
 ## Arena.Arena
@@ -120,3 +126,38 @@ void reset() noexcept;
 Makes the whole block available again.
 
 Rewinds the offset to the start of the block. The next [allocate](#arenaallocate) returns the same address as the first allocation did. Every pointer the arena returned before the reset is invalid afterwards. No destructors run.
+
+---
+
+## AllocateArray
+
+### Declaration
+
+```cpp
+template <class T>
+std::span<T> AllocateArray(Arena& arena, size_t count);
+```
+
+### Parameters
+
+| Parameter | Description |
+| --- | --- |
+| `arena` | The arena to allocate from. |
+| `count` | Number of elements. |
+
+### Returns
+
+**std::span\<T\>** A span over `count` value-initialised elements, aligned to `alignof(T)`. Empty when `count` is 0.
+
+### Description
+
+Allocates and value-initialises an array of `T` from an arena.
+
+`T` must be trivially destructible, which a `static_assert` checks, because a [reset](#arenareset) never runs destructors. Elements are value-initialised, so members with default values get them and plain numbers become 0. Like [allocate](#arenaallocate), it throws `std::bad_alloc` when the arena is full.
+
+[Game.Extract](../Application/Game.md#gameextract) uses it to fill [FramePacket.draws](../Rendering/FramePacket.md#framepacketdraws) from the frame arena.
+
+```cpp
+std::span<BlueJay::Render::DrawItem> draws =
+    BlueJay::Memory::AllocateArray<BlueJay::Render::DrawItem>(frameArena, 128);
+```
