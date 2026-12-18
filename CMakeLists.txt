@@ -26,6 +26,10 @@ option(BLUEJAY_HEADLESS
   OFF)
 option(BLUEJAY_GPU_DEBUG "Enable GPU debug layers (validation, debug markers, etc.)" ON)
 
+set(BLUEJAY_RENDER_BACKEND "SDLGPU" CACHE STRING
+  "The one render backend compiled into bluejay_renderer (SDLGPU now; VULKAN from step 12)")
+set_property(CACHE BLUEJAY_RENDER_BACKEND PROPERTY STRINGS SDLGPU)
+
 include(GNUInstallDirs)
 
 # ---------------------------------------------------------------------------
@@ -110,6 +114,8 @@ file(GLOB_RECURSE BLUEJAY_RUNTIME_SOURCES CONFIGURE_DEPENDS
   "${BLUEJAY_RUNTIME_DIR}/*.h"
   "${BLUEJAY_RUNTIME_DIR}/*.hpp")
 
+list(FILTER BLUEJAY_RUNTIME_SOURCES EXCLUDE REGEX "/Source/Runtime/(Rendering|Client)/")
+
 add_library(bluejay_engine STATIC
   Source/Version.cpp
   ${BLUEJAY_RUNTIME_SOURCES})
@@ -155,6 +161,16 @@ endif()
 # ---------------------------------------------------------------------------
 add_subdirectory(Source/ThirdParty)
 target_link_libraries(bluejay_engine PRIVATE "$<BUILD_INTERFACE:BlueJay::ThirdParty>")
+
+# ---------------------------------------------------------------------------
+# Layers above the engine. Dependencies point down only:
+#   bluejay_client -> bluejay_renderer -> bluejay_engine
+# A BLUEJAY_HEADLESS (server) build has neither, so no render code can reach it.
+# ---------------------------------------------------------------------------
+if(NOT BLUEJAY_HEADLESS)
+  add_subdirectory(Source/Runtime/Rendering)
+  add_subdirectory(Source/Runtime/Client)
+endif()
 
 # ---------------------------------------------------------------------------
 # Install + find_package(BlueJay) support

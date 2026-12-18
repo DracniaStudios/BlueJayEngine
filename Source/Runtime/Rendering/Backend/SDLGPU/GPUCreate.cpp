@@ -81,12 +81,3 @@ namespace BlueJay::GPU {
 	}
 
 }
-
-GPUDebugGroup::GPUDebugGroup(SDL_GPUCommandBuffer* commandBuffer, const char* name)
-	: commandBuffer(commandBuffer) {
-	SDL_PushGPUDebugGroup(commandBuffer, name);
-}
-
-GPUDebugGroup::~GPUDebugGroup() {
-	SDL_PopGPUDebugGroup(commandBuffer);
-}

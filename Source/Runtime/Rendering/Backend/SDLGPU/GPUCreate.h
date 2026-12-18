@@ -10,8 +10,6 @@
 struct SDL_GPUBuffer;
 struct SDL_GPUBufferCreateInfo;
 
-struct SDL_GPUCommandBuffer;
-
 struct SDL_GPUComputePipeline;
 struct SDL_GPUComputePipelineCreateInfo;
 
@@ -47,20 +45,5 @@ namespace BlueJay::GPU {
 	SDL_GPUTransferBuffer* CreateTransferBuffer(SDL_GPUDevice* device, SDL_GPUTransferBufferCreateInfo info, const char* name);
 
 } // namespace BlueJay::GPU
-
-
-// Names everything recorded on a command buffer while in scope, so a capture lists the
-// frame by pass:
-//   { GPUDebugGroup group(commandBuffer, "Depth prepass"); ...record the pass... }
-class GPUDebugGroup {
-public:
-	GPUDebugGroup(SDL_GPUCommandBuffer* commandBuffer, const char* name);
-	~GPUDebugGroup();
-	GPUDebugGroup(const GPUDebugGroup&) = delete;
-	GPUDebugGroup& operator=(const GPUDebugGroup&) = delete;
-
-private:
-	SDL_GPUCommandBuffer* commandBuffer;
-};
 
 #endif // GPU_CREATE_H

@@ -17,6 +17,10 @@
 #include <InputSystem/InputSystem.h>
 #include <Rendering/Window.h>
 
+#if !defined(BLUEJAY_HEADLESS)
+#include <Client/ClientLoop.h>
+#endif
+
 #include "SpinningShapes.h"
 
 #include <iostream>
@@ -57,6 +61,7 @@ int main(int argc, char* argv[]) {
 		else if (arg == "--seconds" && i + 1 < argc) { config.benchmarkSeconds = std::stof(argv[++i]); }
 		else if (arg == "--run" && i + 1 < argc) { config.runName = argv[++i]; }
 		else if (arg == "--csv" && i + 1 < argc) { config.statsFile = argv[++i]; }
+		else if (arg == "--dump-graph") { config.dumpRenderGraph = true; }
 		else {
 			std::cerr << "Unknown argument: " << arg << "\nUsage: SimpleRenderer [--flythrough] [--paced]"
 				" [--seconds <n>] [--run <name>] [--csv <path>] [--headless] [--ticks <n>]\n";
@@ -68,5 +73,9 @@ int main(int argc, char* argv[]) {
 	config.uncapped = config.benchmarkSeconds > 0.0f && !paced;
 	if (paced && config.runName == "flythrough") { config.runName = "flythrough_paced"; }
 
-	return Run(config, game);
+#if defined(BLUEJAY_HEADLESS)
+	return RunServer(config, game);
+#else
+	return RunClient(config, game);
+#endif[
 }

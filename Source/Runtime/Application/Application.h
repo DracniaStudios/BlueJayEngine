@@ -42,6 +42,9 @@ struct AppConfig {
 	// Server mode (forced on in a BLUEJAY_HEADLESS build): no window, GPU or local input, only fixed ticks.
 	bool headless = false;
 
+	// Print the First Frame's Render Graph
+	bool dumpRenderGraph = false;
+	
 	// > 0: quit after this many fixed ticks and print Game::SimulationHash() to compare runs.
 	uint32_t maxFixedTicks = 0;
 
@@ -76,7 +79,7 @@ public:
 	virtual uint64_t SimulationHash() const { return 0; }
 };
 
-// Returns the process exit code.
-int Run(const AppConfig& config, Game& game);
+// Returns the Server loop in headless.
+int RunServer(const AppConfig& config, Game& game);
 
 #endif // APPLICATION_H
