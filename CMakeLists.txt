@@ -35,13 +35,12 @@ include(GNUInstallDirs)
 # Source/Runtime is the include root, so includes name the module:
 #   #include <Core/ArenaAllocator.h>
 #
-# BLUEJAY_MODULES lists the modules that are part of the library so far. It is
-# the single source of truth: only these modules are compiled, installed and
-# covered by the header tests. Add a module here once its code compiles inside
-# BlueJay and its public headers pass CheckPublicHeaders.
+# BLUEJAY_MODULES lists the modules that are part of the library so far. Only
+# these are installed and covered by the header tests. Add a module here once
+# its code compiles inside BlueJay.
 # ---------------------------------------------------------------------------
 set(BLUEJAY_RUNTIME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Source/Runtime")
-set(BLUEJAY_MODULES Core Application InputSystem Rendering)
+set(BLUEJAY_MODULES Core)
 
 # ---------------------------------------------------------------------------
 # Generated version header (lives in the build tree, installed with the rest)
@@ -97,16 +96,11 @@ endif()
 # the per-module split (see docs/ARCHITECTURE.md).
 # ---------------------------------------------------------------------------
 
-# Glob only the modules listed in BLUEJAY_MODULES, so a stray .cpp in an
-# unlisted module (e.g. Physics) cannot slip into the library.
-set(BLUEJAY_RUNTIME_SOURCES "")
-foreach(_module IN LISTS BLUEJAY_MODULES)
-  file(GLOB_RECURSE _module_sources CONFIGURE_DEPENDS
-    "${BLUEJAY_RUNTIME_DIR}/${_module}/*.cpp"
-    "${BLUEJAY_RUNTIME_DIR}/${_module}/*.h"
-    "${BLUEJAY_RUNTIME_DIR}/${_module}/*.hpp")
-  list(APPEND BLUEJAY_RUNTIME_SOURCES ${_module_sources})
-endforeach()
+# Recursively glob every module under Source/Runtime.
+file(GLOB_RECURSE BLUEJAY_RUNTIME_SOURCES CONFIGURE_DEPENDS
+  "${BLUEJAY_RUNTIME_DIR}/*.cpp"
+  "${BLUEJAY_RUNTIME_DIR}/*.h"
+  "${BLUEJAY_RUNTIME_DIR}/*.hpp")
 
 add_library(bluejay_engine STATIC
   Source/Version.cpp

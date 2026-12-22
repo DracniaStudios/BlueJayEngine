@@ -265,8 +265,8 @@ namespace InputSystem {
 	}
 
 	std::string InputSystem::ButtonName(int button) {
-		if (button == GAMEPAD_TRIGGER_LEFT) { return kLeftTriggerName; }
-		if (button == GAMEPAD_TRIGGER_RIGHT) { return kRightTriggerName; }
+		if (button == GAMEPAD_TRIGGER_LEFT) { return LEFT_TRIGGER_NAME; }
+		if (button == GAMEPAD_TRIGGER_RIGHT) { return RIGHT_TRIGGER_NAME; }
 		if (button < 0 || button >= SDL_GAMEPAD_BUTTON_COUNT) { return "none"; }
 		const char* name = SDL_GetGamepadStringForButton(SDL_GamepadButton(button));
 		return name ? name : "none";
@@ -320,8 +320,8 @@ namespace InputSystem {
 			}
 
 			int button = GAMEPAD_BUTTON_NONE;
-			if (buttonText == kLeftTriggerName) { button = GAMEPAD_TRIGGER_LEFT; }
-			else if (buttonText == kRightTriggerName) { button = GAMEPAD_TRIGGER_RIGHT; }
+			if (buttonText == LEFT_TRIGGER_NAME) { button = GAMEPAD_TRIGGER_LEFT; }
+			else if (buttonText == RIGHT_TRIGGER_NAME) { button = GAMEPAD_TRIGGER_RIGHT; }
 			else if (buttonText != "none") {
 				const SDL_GamepadButton b = SDL_GetGamepadButtonFromString(buttonText.c_str());
 				button = (b == SDL_GAMEPAD_BUTTON_INVALID) ? target->button : int(b);
