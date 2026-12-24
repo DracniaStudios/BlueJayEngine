@@ -2,7 +2,7 @@
 #ifndef RHI_DEVICE_H
 #define RHI_DEVICE_H
 
-// The GPu Device. A plain call with a private implementation: one backend.cpp
+// The GPU Device. A plain call with a private implementation: one backend.cpp
 // Defines every backend member
 
 #include <Rendering/RHI/CommandList.h>

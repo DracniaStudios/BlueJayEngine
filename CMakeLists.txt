@@ -168,8 +168,8 @@ target_link_libraries(bluejay_engine PRIVATE "$<BUILD_INTERFACE:BlueJay::ThirdPa
 # A BLUEJAY_HEADLESS (server) build has neither, so no render code can reach it.
 # ---------------------------------------------------------------------------
 if(NOT BLUEJAY_HEADLESS)
-  add_subdirectory(Source/Runtime/Rendering)
-  add_subdirectory(Source/Runtime/Client)
+  #add_subdirectory(Source/Runtime/Rendering)
+  #add_subdirectory(Source/Runtime/Client)
 endif()
 
 # ---------------------------------------------------------------------------
