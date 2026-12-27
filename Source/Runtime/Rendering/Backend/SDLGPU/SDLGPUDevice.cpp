@@ -1,6 +1,6 @@
 // SDL3 GPU backend for BlueJay::RHI. With BLUEJAY_RENDER_BACKEND=SDLGPU 
 // Fun Fact: This is the only file (with GPUCreate.cpp) that includes <SDL3/SDL_gpu.h>.
-// Fun Fact 2: I had a pain in my brain writing this for for 6 hours (3 nights)
+// Fun Fact 2: I had a pain in my brain writing this for for 6 hours (3 nights).
 #include <Rendering/RHI/Device.h>
 #include <Rendering/Backend/SDLGPU/GPUCreate.h>
 
