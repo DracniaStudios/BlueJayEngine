@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Architecture review for BlueJayEngine, 2026-12-28</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose" });
+</script>
+<style>.seam { stroke-dasharray: 4 4; } .leak { stroke: #dc2626; } .deep { background: linear-gradient(135deg, #0f172a, #1e293b); }</style>
+</head>
+<body class="bg-stone-50 text-slate-900 font-sans">
+<main class="max-w-5xl mx-auto px-6 py-12 space-y-12">
+<header class="space-y-2">
+<h1 class="font-serif text-4xl">Architecture review: BlueJayEngine</h1>
+<p class="text-sm text-slate-600">2026-12-28 · origin/main at <code>71489ae</code> (unchanged since 2026-12-14) · skill: improve-codebase-architecture (unattended; all seven candidates, no grilling)</p>
+<p class="text-xs uppercase tracking-wider text-slate-500">Legend: box = module · dashed arrow = reaches across a seam · red outline = leak · dark fill = deep module</p>
+</header>
+<section id="candidates" class="space-y-10">
+<article id="c1" class="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+<h2 class="font-serif text-2xl">Candidate 1: Put the platform behind one seam with two adapters</h2>
+<div class="flex gap-2 text-xs"><span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Strong</span><span class="px-2 py-1 rounded bg-indigo-50 text-indigo-800">ports &amp; adapters</span><span class="px-2 py-1 rounded bg-stone-100 text-stone-700">carried over, unchanged</span></div>
+<ul class="font-mono text-sm text-slate-600"><li>Source/Runtime/Application/Application.cpp</li><li>Source/Runtime/Rendering/Window.{h,cpp}</li><li>Source/Runtime/InputSystem/InputSystem.cpp</li><li>Source/Runtime/InputSystem/BindingHotkeys.cpp</li><li>CMakeLists.txt:24-26,142-144</li></ul>
+<div class="grid grid-cols-2 gap-4">
+<div class="rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase tracking-wider text-slate-500 mb-2">Before</div><pre class="mermaid">flowchart LR
+ R[Run] --&gt; W[Window]
+ R --&gt; I[InputSystem]
+ R --&gt; H[BindingHotkeys]
+ R --&gt; E[SDL_PollEvent]
+ W -.-&gt; S((SDL))
+ I -.-&gt; S
+ H -.-&gt; S
+ E -.-&gt; S
+ classDef leak stroke:#dc2626,stroke-width:2px;
+ class W,I,H,E leak</pre></div>
+<div class="rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase tracking-wider text-slate-500 mb-2">After</div><pre class="mermaid">flowchart LR
+ R[Run] --&gt; P[Platform interface]
+ P --&gt; SA[SDL adapter]
+ P --&gt; NA[Null adapter]
+ classDef deep fill:#0f172a,color:#fff;
+ class P deep</pre></div>
+</div>
+<p><strong>Problem.</strong> SDL is reached from four modules, and BLUEJAY_HEADLESS has no seam to switch. Window::InitRenderer requires a Vulkan GPU device (Window.cpp:48-59), so the server build cannot start without a GPU. SDL&#x27;s lifetime is split: Window::Init starts gamepad (Window.cpp:32), InputSystem::Init starts it again (InputSystem.cpp:41), and Run orders the shutdowns by hand (Application.cpp:137).</p>
+<p><strong>Solution.</strong> One platform module pumps events into an input snapshot, reports quit and presents a framebuffer; an SDL adapter and a null adapter sit behind it.</p>
+<div><strong>Wins.</strong><ul class="list-disc ml-6"><li>Two adapters, so the seam is real</li><li>BLUEJAY_HEADLESS selects an adapter</li><li>Locality: SDL lives in one module</li><li>Frame loop testable in CI</li></ul></div>
+</article><article id="c2" class="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+<h2 class="font-serif text-2xl">Candidate 2: Deepen InputSystem into an action map the game owns</h2>
+<div class="flex gap-2 text-xs"><span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Strong</span><span class="px-2 py-1 rounded bg-indigo-50 text-indigo-800">in-process</span><span class="px-2 py-1 rounded bg-stone-100 text-stone-700">carried over, new evidence</span></div>
+<ul class="font-mono text-sm text-slate-600"><li>Source/Runtime/InputSystem/InputSystem.{h,cpp}</li><li>Source/Runtime/InputSystem/BindingHotkeys.{h,cpp}</li><li>Source/Runtime/Rendering/CameraController.{h,cpp}</li><li>examples/SimpleRenderer/main.cpp</li></ul>
+<div class="grid grid-cols-2 gap-4">
+<div class="rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase tracking-wider text-slate-500 mb-2">Before</div><pre class="mermaid">flowchart LR
+ G[Game] --&gt; IS[InputSystem singleton]
+ CC[CameraController] --&gt; IS
+ BH[BindingHotkeys] --&gt; WN[Window]
+ IS -.-&gt; S((SDL))
+ classDef leak stroke:#dc2626,stroke-width:2px;
+ class CC,BH leak</pre></div>
+<div class="rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase tracking-wider text-slate-500 mb-2">After</div><pre class="mermaid">flowchart LR
+ G[Game] --&gt; AM[Action map]
+ PA[Platform adapter] -- snapshot --&gt; AM
+ classDef deep fill:#0f172a,color:#fff;
+ class AM deep</pre></div>
+</div>
+<p><strong>Problem.</strong> Wide, leaking interface: public action vector (InputSystem.h:117), int ids, Veil&#x27;s action enum (InputSystem.h:35-68), a singleton; down reads live SDL while pressed reads a snapshot (InputSystem.cpp:53-58,173-177,111-151); Rendering and InputSystem depend on each other (CameraController.cpp:19-21, BindingHotkeys.cpp:4); a held-key list is rebuilt every frame and nothing reads it (InputSystem.cpp:122-127, InputSystem.h:141).</p>
+<p><strong>Solution.</strong> The game registers actions and gets handles; one snapshot answers down, pressed and released; the module owns rebinding and load/save and is fed by the platform adapter.</p>
+<div><strong>Wins.</strong><ul class="list-disc ml-6"><li>Interface: register, query, rebind, persist</li><li>Engine stops shipping a game&#x27;s verbs</li><li>Tests feed snapshots, no SDL</li><li>Rendering and InputSystem decouple</li></ul></div>
+</article><article id="c3" class="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+<h2 class="font-serif text-2xl">Candidate 3: One math module that owns the coordinate contract</h2>
+<div class="flex gap-2 text-xs"><span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Strong</span><span class="px-2 py-1 rounded bg-indigo-50 text-indigo-800">in-process</span><span class="px-2 py-1 rounded bg-stone-100 text-stone-700">carried over, new evidence</span></div>
+<ul class="font-mono text-sm text-slate-600"><li>Source/Runtime/Core/Core.h</li><li>Source/Runtime/Rendering/Camera.h</li><li>Source/Runtime/Physics/Physics.h</li></ul>
+<div class="grid grid-cols-2 gap-4">
+<div class="rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase tracking-wider text-slate-500 mb-2">Before</div><pre class="mermaid">flowchart LR
+ CH[Core.h math] --&gt; CA[Camera]
+ CH --&gt; RE[Renderer]
+ PH[Physics.h raylib math] --&gt; PW[Physics]
+ classDef leak stroke:#dc2626,stroke-width:2px;
+ class CH,PH leak</pre></div>
+<div class="rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase tracking-wider text-slate-500 mb-2">After</div><pre class="mermaid">flowchart LR
+ M[Math] --&gt; CA[Camera]
+ M --&gt; RE[Renderer]
+ M --&gt; PW[Physics]
+ classDef deep fill:#0f172a,color:#fff;
+ class M deep</pre></div>
+</div>
+<p><strong>Problem.</strong> Core.h and raylib (via Physics.h) both define global Vector2/Vector3 (Core.h:9-52, Physics.h:9-10), each primitive mesh is built twice (Core.h:146-200) though only the no-argument builders are used (SpinningShapes.h:18-19), and handedness is stated twice, differently (Core.h:81 vs Physics.h:226-227).</p>
+<p><strong>Solution.</strong> A BlueJay::Math module holds vector, matrix and transform types and states handedness, units and clip-depth range once; mesh and primitives move to Rendering.</p>
+<div><strong>Wins.</strong><ul class="list-disc ml-6"><li>Leverage: one vocabulary everywhere</li><li>Coordinate contract written once</li><li>Delete Physics&#x27; operator block</li></ul></div>
+</article><article id="c4" class="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+<h2 class="font-serif text-2xl">Candidate 4: A frame-loop module with a measured-run observer</h2>
+<div class="flex gap-2 text-xs"><span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Strong</span><span class="px-2 py-1 rounded bg-indigo-50 text-indigo-800">local-substitutable</span><span class="px-2 py-1 rounded bg-stone-100 text-stone-700">carried over, new evidence</span></div>
+<ul class="font-mono text-sm text-slate-600"><li>Source/Runtime/Application/Application.{h,cpp}</li><li>Source/Runtime/Core/Clock.h</li><li>Source/Runtime/Core/FrameStats.{h,cpp}</li><li>Source/Tests/core/FrameStatsTests.cpp</li></ul>
+<div class="grid grid-cols-2 gap-4">
+<div class="rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase tracking-wider text-slate-500 mb-2">Before</div><pre class="mermaid">flowchart TB
+ R[Run] --&gt; A[clock + fixed step]
+ R --&gt; B[warmup + hitch log + plots]
+ R --&gt; C[CSV + exit code]
+ R --&gt; D[present]
+ B -.-&gt; G((global counters))
+ classDef leak stroke:#dc2626,stroke-width:2px;
+ class B,G leak</pre></div>
+<div class="rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase tracking-wider text-slate-500 mb-2">After</div><pre class="mermaid">flowchart LR
+ R[Run: setup] --&gt; FL[FrameLoop clock, game]
+ FL --&gt; MR[MeasuredRun observer]
+ classDef deep fill:#0f172a,color:#fff;
+ class FL,MR deep</pre></div>
+</div>
+<p><strong>Problem.</strong> Run (Application.cpp:16-139) holds warmup, frame numbers, hitches, plots, CSV writes and an exit-code verdict beside the schedule, which still contradicts Application.h:33. FrameStats zeroes global counters it does not own (FrameStats.cpp:79-84), and tests call a different Record than production (FrameStats.h:39). FixedTimestep (Clock.h:29-55) has no test: Source/Tests/CMakeLists.txt:2,6,10 registers three executables and none includes Clock.h.</p>
+<p><strong>Solution.</strong> A frame loop takes a clock and the Game and owns the order and alpha; a measured run observes frame times and owns warmup, hitches, a counter baseline, the CSV and the verdict.</p>
+<div><strong>Wins.</strong><ul class="list-disc ml-6"><li>Fixed-tick order pinned by tests</li><li>Measured run testable without a window</li><li>No writes to global counters</li><li>Run shrinks to wiring</li><li>Locality: benchmark rules in one module</li></ul></div>
+</article><article id="c5" class="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+<h2 class="font-serif text-2xl">Candidate 5: Make the renderer&#x27;s frame and framebuffer explicit</h2>
+<div class="flex gap-2 text-xs"><span class="px-2 py-1 rounded bg-amber-100 text-amber-800">Worth exploring</span><span class="px-2 py-1 rounded bg-indigo-50 text-indigo-800">in-process</span><span class="px-2 py-1 rounded bg-stone-100 text-stone-700">carried over, new evidence</span></div>
+<ul class="font-mono text-sm text-slate-600"><li>Source/Runtime/Rendering/Renderer.{h,cpp}</li><li>Source/Runtime/Rendering/Window.{h,cpp}</li><li>Source/Runtime/Application/Application.cpp:37,109</li><li>Source/Runtime/Core/ArenaAllocator.h</li></ul>
+<div class="grid grid-cols-2 gap-4">
+<div class="rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase tracking-wider text-slate-500 mb-2">Before</div><pre class="mermaid">flowchart LR
+ K[SCREEN_WIDTH/HEIGHT] --&gt; R[Run]
+ K --&gt; RN[Renderer]
+ K --&gt; W[Window GPU objects]
+ classDef leak stroke:#dc2626,stroke-width:2px;
+ class K leak</pre></div>
+<div class="rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase tracking-wider text-slate-500 mb-2">After</div><pre class="mermaid">flowchart LR
+ RN[Renderer] --&gt; FB[Framebuffer pixels, size] --&gt; PR[Presenter]
+ classDef deep fill:#0f172a,color:#fff;
+ class FB deep</pre></div>
+</div>
+<p><strong>Problem.</strong> Clear silently starts the frame (Renderer.cpp:35). The framebuffer size is a header constant (Window.h:14-17) that also sizes the GPU texture, upload, copy and blit (Window.cpp:71-72,81,121,126-127,142). Frame memory is implicit too: a fixed 1 MiB arena (Renderer.h:15), allocated per DrawMesh (Renderer.cpp:47-48), throws std::bad_alloc when full (ArenaAllocator.h:36).</p>
+<p><strong>Solution.</strong> The renderer exposes begin-frame, draw and a framebuffer view; the presenter sizes its texture from the framebuffer it is given; size comes from configuration.</p>
+<div><strong>Wins.</strong><ul class="list-disc ml-6"><li>Frame lifetime stated in the interface</li><li>No shared size constant</li><li>Rasterizer testable on pixels alone</li></ul></div>
+</article><article id="c6" class="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+<h2 class="font-serif text-2xl">Candidate 6: Take the Veil editor and physics out of the engine tree</h2>
+<div class="flex gap-2 text-xs"><span class="px-2 py-1 rounded bg-amber-100 text-amber-800">Worth exploring</span><span class="px-2 py-1 rounded bg-indigo-50 text-indigo-800">none (deletion test)</span><span class="px-2 py-1 rounded bg-stone-100 text-stone-700">carried over, new evidence</span></div>
+<ul class="font-mono text-sm text-slate-600"><li>Source/Editor/* (18 files, about 4,100 lines)</li><li>Source/Runtime/Physics/Physics.h</li><li>Source/Runtime/Physics/PhysicsWorld.h</li><li>14 .backup files under Source/Runtime/</li><li>examples/SimpleRenderer.zip</li></ul>
+<div class="grid grid-cols-2 gap-4">
+<div class="rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase tracking-wider text-slate-500 mb-2">Before</div><pre class="mermaid">flowchart LR
+ S[Source/] --&gt; E[Editor: Veil]
+ S --&gt; P[Physics: Veil]
+ E -.-&gt; V((Veil headers))
+ P -.-&gt; V
+ classDef leak stroke:#dc2626,stroke-width:2px;
+ class E,P leak</pre></div>
+<div class="rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase tracking-wider text-slate-500 mb-2">After</div><pre class="mermaid">flowchart LR
+ S[Source/: compiled modules] 
+ L[Legacy reference] --&gt; G[EditorGizmo, EditorPicking]</pre></div>
+</div>
+<p><strong>Problem.</strong> Project Veil code with no CMake target, test or implementation file, built on headers BlueJay lacks. Physics models colliders as half-extent volumes (Physics.h:296-308) from a missing Collider.h (Physics.h:13), against the mesh-collider rule, and the Placement panel stages a primitive collider shape (PlacementPanel.cpp:108-122). Fourteen more Veil files sit under Source/Runtime as .backup files (WorldEditor.h:5-7 includes headers that exist only as .backup). Physics.h closes namespace Physics2D after its include guard (Physics.h:482-483), so a second include is a syntax error. examples/SimpleRenderer.zip is a second piece of dead weight: an old example snapshot containing a cmake-build-debug directory with .exe and .obj files.</p>
+<p><strong>Solution.</strong> Move both outside Source/ as reference; keep EditorGizmo and EditorPicking as seeds for a BlueJay editor.</p>
+<div><strong>Wins.</strong><ul class="list-disc ml-6"><li>Source/ holds only engine modules</li><li>Docs sync stops documenting dead code</li><li>Physics restarts on Jolt with mesh colliders</li></ul></div>
+</article><article id="c7" class="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+<h2 class="font-serif text-2xl">Candidate 7: Deepen a GPU device module out of Window</h2>
+<div class="flex gap-2 text-xs"><span class="px-2 py-1 rounded bg-amber-100 text-amber-800">Worth exploring</span><span class="px-2 py-1 rounded bg-indigo-50 text-indigo-800">ports &amp; adapters</span><span class="px-2 py-1 rounded bg-stone-100 text-stone-700">carried over, unchanged</span></div>
+<ul class="font-mono text-sm text-slate-600"><li>Source/Runtime/Rendering/Window.{h,cpp}</li><li>Source/Runtime/Rendering/GPUCreate.{h,cpp}</li><li>Source/Runtime/Rendering/GPUScope.{h,cpp}</li></ul>
+<div class="grid grid-cols-2 gap-4">
+<div class="rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase tracking-wider text-slate-500 mb-2">Before</div><pre class="mermaid">flowchart LR
+ W[Window: device + present] --&gt; GC[GPU::Create* x6]
+ W --&gt; GS[GPUScope]
+ GD[GPUDebugGroup unused]
+ classDef leak stroke:#dc2626,stroke-width:2px;
+ class GD,GS leak</pre></div>
+<div class="rounded-lg border border-slate-200 p-3"><div class="text-xs uppercase tracking-wider text-slate-500 mb-2">After</div><pre class="mermaid">flowchart LR
+ D[GpuDevice: create, scope] --&gt; SDLA[SDL3 GPU adapter]
+ D -.-&gt; VK[Vulkan 1.4 adapter, later]
+ W[Window] --&gt; D
+ S2[Step 2 renderer] --&gt; D
+ classDef deep fill:#0f172a,color:#fff;
+ class D deep</pre></div>
+</div>
+<p><strong>Problem.</strong> Window owns the device, driver choice and present path (Window.cpp:40-62,100-152); GPUCreate is six free functions repeating the naming code with differing counting rules (GPUCreate.cpp:28-83); two RAII types do one debug-group job (GPUCreate.h:55-64, GPUScope.h:9-29).</p>
+<p><strong>Solution.</strong> A GpuDevice module owns the SDL GPU device, creates named and counted resources and opens debug scopes; Window keeps the OS window; driver choice comes from configuration.</p>
+<div><strong>Wins.</strong><ul class="list-disc ml-6"><li>Locality: device, naming, counting together</li><li>Delete GPUDebugGroup and GPUScope.cpp</li><li>SDL leaves public Rendering headers</li><li>Seam ready for a Vulkan adapter</li><li>Step 2 pipelines get one entry point</li></ul></div>
+</article>
+</section>
+<section id="top-recommendation" class="rounded-xl deep text-white p-8 space-y-3">
+<h2 class="font-serif text-2xl">Top recommendation: <a class="underline" href="#c1">Candidate 1, the platform seam</a></h2>
+<p>The presenter still needs a Vulkan device to start, and the server build has to run the simulation with no GPU; candidates 4, 5 and 7 each lean on the seam. If a smaller step comes first, take candidate 4's measured-run half: pure Core code, already tested, and it removes the global-counter resets before more GPU code bumps them. Nothing was implemented on main since the last report, and a FixedTimestep test can go in first as a one-file addition. The order has not changed.</p>
+</section>
+</main>
+</body>
+</html>
